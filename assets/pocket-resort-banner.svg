@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+  <title id="title">口袋度假村，六张离线游戏桌</title>
+  <desc id="desc">奶油色底上的口袋度假村标题、红色花纹扑克牌与缓缓转动的绿色和红黑轮盘。</desc>
+  <defs>
+    <pattern id="card-lattice" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <path d="M0 0V9 M4.5 0V9" stroke="#F6F3ED" stroke-width="1.4" opacity=".76"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="360" rx="18" fill="#F6F3ED"/>
+  <rect x="1.5" y="1.5" width="1197" height="357" rx="17" fill="none" stroke="#D6D0C5" stroke-width="2"/>
+  <path d="M42 58V300" stroke="#BA2529" stroke-width="5"/>
+
+  <text x="75" y="88" fill="#625F57" font-family="sans-serif" font-size="16" font-weight="700" letter-spacing="4">POCKET RESORT</text>
+  <circle cx="263" cy="82" r="3" fill="#BA2529"/>
+  <text x="278" y="88" fill="#625F57" font-family="sans-serif" font-size="13" letter-spacing="2">OFFLINE TABLE GAMES</text>
+  <text x="72" y="168" fill="#181917" font-family="Noto Sans SC, Noto Sans CJK SC, sans-serif" font-size="62" font-weight="800" letter-spacing="2">口袋度假村</text>
+  <rect x="76" y="190" width="54" height="5" rx="2.5" fill="#BA2529"/>
+  <text x="76" y="233" fill="#181917" font-family="Noto Sans SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="600">六张游戏桌 · 一笔共享筹码</text>
+  <text x="76" y="269" fill="#625F57" font-family="Noto Sans SC, Noto Sans CJK SC, sans-serif" font-size="17">庄家、轮盘和骰子已经就位。今晚由你开场。</text>
+  <text x="76" y="320" fill="#77736B" font-family="sans-serif" font-size="12" font-weight="700" letter-spacing="2">SINGLE PLAYER  /  LOCAL CHIPS  /  NO LOGIN</text>
+
+  <g transform="translate(669 102) rotate(-10 48 72)" opacity=".7">
+    <rect width="96" height="144" rx="9" fill="#FFFDF8" stroke="#181917" stroke-width="2"/>
+    <rect x="7" y="7" width="82" height="130" rx="4" fill="#BA2529"/>
+    <rect x="7" y="7" width="82" height="130" rx="4" fill="url(#card-lattice)"/>
+    <path d="M48 45L70 72L48 99L26 72Z" fill="none" stroke="#F6F3ED" stroke-width="2"/>
+    <path d="M48 56L61 72L48 88L35 72Z" fill="#F6F3ED"/>
+  </g>
+  <g transform="translate(716 92) rotate(7 48 72)">
+    <rect width="96" height="144" rx="9" fill="#FFFDF8" stroke="#181917" stroke-width="2"/>
+    <rect x="7" y="7" width="82" height="130" rx="4" fill="#BA2529"/>
+    <rect x="7" y="7" width="82" height="130" rx="4" fill="url(#card-lattice)"/>
+    <path d="M48 45L70 72L48 99L26 72Z" fill="none" stroke="#F6F3ED" stroke-width="2"/>
+    <path d="M48 56L61 72L48 88L35 72Z" fill="#F6F3ED"/>
+  </g>
+
+  <text x="832" y="46" fill="#625F57" font-family="sans-serif" font-size="12" font-weight="700" letter-spacing="2">TABLE 06</text>
+  <text x="1020" y="46" fill="#625F57" font-family="sans-serif" font-size="12" font-weight="700" letter-spacing="2">OFFLINE</text>
+  <circle cx="942" cy="179" r="111" fill="#181917"/>
+  <circle cx="942" cy="179" r="105" fill="#BE9B5D"/>
+  <g transform="translate(942 179)">
+    <g>
+      <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="24s" repeatCount="indefinite"/>
+      <circle r="98" fill="#181917"/>
+      <path d="M 1.91 -90.98 A 91 91 0 0 1 33.06 -84.78 L 21.07 -54.04 A 58 58 0 0 0 1.21 -57.99 Z" fill="#181917"/><path d="M 36.58 -83.33 A 91 91 0 0 1 62.99 -65.68 L 40.14 -41.86 A 58 58 0 0 0 23.31 -53.11 Z" fill="#BA2529"/><path d="M 65.68 -62.99 A 91 91 0 0 1 83.33 -36.58 L 53.11 -23.31 A 58 58 0 0 0 41.86 -40.14 Z" fill="#181917"/><path d="M 84.78 -33.06 A 91 91 0 0 1 90.98 -1.91 L 57.99 -1.21 A 58 58 0 0 0 54.04 -21.07 Z" fill="#235848"/><path d="M 90.98 1.91 A 91 91 0 0 1 84.78 33.06 L 54.04 21.07 A 58 58 0 0 0 57.99 1.21 Z" fill="#181917"/><path d="M 83.33 36.58 A 91 91 0 0 1 65.68 62.99 L 41.86 40.14 A 58 58 0 0 0 53.11 23.31 Z" fill="#BA2529"/><path d="M 62.99 65.68 A 91 91 0 0 1 36.58 83.33 L 23.31 53.11 A 58 58 0 0 0 40.14 41.86 Z" fill="#181917"/><path d="M 33.06 84.78 A 91 91 0 0 1 1.91 90.98 L 1.21 57.99 A 58 58 0 0 0 21.07 54.04 Z" fill="#BA2529"/><path d="M -1.91 90.98 A 91 91 0 0 1 -33.06 84.78 L -21.07 54.04 A 58 58 0 0 0 -1.21 57.99 Z" fill="#181917"/><path d="M -36.58 83.33 A 91 91 0 0 1 -62.99 65.68 L -40.14 41.86 A 58 58 0 0 0 -23.31 53.11 Z" fill="#BA2529"/><path d="M -65.68 62.99 A 91 91 0 0 1 -83.33 36.58 L -53.11 23.31 A 58 58 0 0 0 -41.86 40.14 Z" fill="#181917"/><path d="M -84.78 33.06 A 91 91 0 0 1 -90.98 1.91 L -57.99 1.21 A 58 58 0 0 0 -54.04 21.07 Z" fill="#BA2529"/><path d="M -90.98 -1.91 A 91 91 0 0 1 -84.78 -33.06 L -54.04 -21.07 A 58 58 0 0 0 -57.99 -1.21 Z" fill="#181917"/><path d="M -83.33 -36.58 A 91 91 0 0 1 -65.68 -62.99 L -41.86 -40.14 A 58 58 0 0 0 -53.11 -23.31 Z" fill="#BA2529"/><path d="M -62.99 -65.68 A 91 91 0 0 1 -36.58 -83.33 L -23.31 -53.11 A 58 58 0 0 0 -40.14 -41.86 Z" fill="#181917"/><path d="M -33.06 -84.78 A 91 91 0 0 1 -1.91 -90.98 L -1.21 -57.99 A 58 58 0 0 0 -21.07 -54.04 Z" fill="#BA2529"/>
+      <circle r="56" fill="#BE9B5D"/>
+      <circle r="49" fill="#F6F3ED"/>
+      <circle r="28" fill="#235848"/>
+      <path d="M0-19L15 0L0 19L-15 0Z" fill="#BA2529"/>
+      <circle r="5" fill="#F6F3ED"/>
+    </g>
+    <g>
+      <animateTransform attributeName="transform" type="rotate" from="0" to="-360" dur="5s" repeatCount="indefinite"/>
+      <circle cy="-107" r="7" fill="#FFFDF8" stroke="#181917" stroke-width="2"/>
+      <circle cy="-107" r="2" fill="#BE9B5D"/>
+    </g>
+  </g>
+  <circle cx="942" cy="179" r="111" fill="none" stroke="#181917" stroke-width="2"/>
+
+  <g transform="translate(1070 196)">
+    <ellipse cx="26" cy="90" rx="53" ry="11" fill="#E2DCD1"/>
+    <g fill="#FFFDF8" stroke="#181917" stroke-width="2">
+      <path d="M0 72C0 66 23 61 51 61S102 66 102 72V84C102 90 79 95 51 95S0 90 0 84Z"/>
+      <path d="M0 55C0 49 23 44 51 44S102 49 102 55V67C102 73 79 78 51 78S0 73 0 67Z"/>
+      <path d="M0 38C0 32 23 27 51 27S102 32 102 38V50C102 56 79 61 51 61S0 56 0 50Z"/>
+    </g>
+    <g fill="none" stroke="#BA2529" stroke-width="2">
+      <ellipse cx="51" cy="38" rx="48" ry="10"/>
+      <ellipse cx="51" cy="55" rx="48" ry="10"/>
+      <ellipse cx="51" cy="72" rx="48" ry="10"/>
+    </g>
+    <circle cx="51" cy="38" r="5" fill="#BA2529"/>
+  </g>
+  <path d="M1134 86l6 12 13 2-10 9 2 13-11-6-12 6 3-13-10-9 13-2z" fill="#BE9B5D"/>
+</svg>
