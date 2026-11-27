@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application
+        android:allowBackup="false"
+        android:enableOnBackInvokedCallback="true"
+        android:icon="@mipmap/ic_resort"
+        android:roundIcon="@mipmap/ic_resort_round"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/ResortTheme">
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".table.BaccaratActivity" android:theme="@style/BaccaratTheme" android:exported="false" />
+        <activity android:name=".BlackjackActivity" android:theme="@style/BaccaratTheme" android:exported="false" />
+        <activity android:name=".RouletteActivity" android:theme="@style/BaccaratTheme" android:exported="false" />
+        <activity android:name=".SlotsActivity" android:theme="@style/BaccaratTheme" android:exported="false" />
+        <activity android:name=".SicBoActivity" android:theme="@style/BaccaratTheme" android:exported="false" />
+        <activity android:name=".VideoPokerActivity" android:theme="@style/BaccaratTheme" android:exported="false" />
+        <activity android:name=".RewardsActivity" android:exported="false" />
+        <activity android:name=".SettingsActivity" android:exported="false" />
+    </application>
+</manifest>

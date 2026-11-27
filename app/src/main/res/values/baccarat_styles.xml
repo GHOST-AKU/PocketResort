@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="BaccaratTheme" parent="Theme.Material3.Light.NoActionBar">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:colorAccent">#BE2622</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#F6F3EC</item>
+        <item name="android:navigationBarColor">#F6F3EC</item>
+        <item name="android:windowBackground">#F6F3EC</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="colorPrimary">#BE2622</item>
+        <item name="colorOnPrimary">#FFFDF8</item>
+        <item name="colorPrimaryContainer">#F9DDD6</item>
+        <item name="colorOnPrimaryContainer">#651B18</item>
+        <item name="colorSecondary">#3E3C37</item>
+        <item name="colorOnSecondary">#FFFDF8</item>
+        <item name="colorSecondaryContainer">#EAE3D7</item>
+        <item name="colorOnSecondaryContainer">#191918</item>
+        <item name="colorSurface">#FFFDF8</item>
+        <item name="colorOnSurface">#191918</item>
+        <item name="colorSurfaceVariant">#F0EBE1</item>
+        <item name="colorOnSurfaceVariant">#615E56</item>
+        <item name="colorOutline">#777064</item>
+        <item name="colorOutlineVariant">#D3C9B9</item>
+        <item name="resortFilledButtonStyle">@style/Widget.Baccarat.Button</item>
+        <item name="resortOutlineButtonStyle">@style/Widget.Baccarat.Button.Outlined</item>
+        <item name="resortTextButtonStyle">@style/Widget.Baccarat.Button.Text</item>
+    </style>
+
+    <style name="Widget.Baccarat.Button" parent="Widget.Material3.Button">
+        <item name="android:insetLeft">0dp</item>
+        <item name="android:insetRight">0dp</item>
+        <item name="android:insetTop">2dp</item>
+        <item name="android:insetBottom">2dp</item>
+    </style>
+
+    <style name="Widget.Baccarat.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:insetLeft">0dp</item>
+        <item name="android:insetRight">0dp</item>
+        <item name="android:insetTop">2dp</item>
+        <item name="android:insetBottom">2dp</item>
+        <item name="android:textColor">@color/baccarat_action_text</item>
+        <item name="iconTint">@color/baccarat_action_text</item>
+    </style>
+
+    <style name="Widget.Baccarat.Button.Text" parent="Widget.Material3.Button.TextButton">
+        <item name="android:insetLeft">0dp</item>
+        <item name="android:insetRight">0dp</item>
+        <item name="android:insetTop">2dp</item>
+        <item name="android:insetBottom">2dp</item>
+        <item name="android:textColor">@color/baccarat_action_text</item>
+        <item name="iconTint">@color/baccarat_action_text</item>
+    </style>
+</resources>
