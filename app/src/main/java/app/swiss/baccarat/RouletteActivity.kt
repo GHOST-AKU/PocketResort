@@ -3,22 +3,15 @@ package app.swiss.baccarat
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
-import android.app.Dialog
 import android.content.Context
-import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.text.TextPaint
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
-import android.view.Window
-import android.view.accessibility.AccessibilityManager
-import android.view.animation.DecelerateInterpolator
+import android.view.animation.LinearInterpolator
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -26,7 +19,6 @@ import android.widget.Toast
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.text.NumberFormat
 import java.util.Locale
-import kotlin.math.sin
 import app.swiss.baccarat.table.Palette
 
 internal class RouletteActivity : ResortActivity() {
@@ -35,10 +27,9 @@ internal class RouletteActivity : ResortActivity() {
     private val game get() = session.state
     private var chip = 100L
     private var heldTable: RouletteState? = null
-    private var spinDialog: Dialog? = null
+    private var wheelPreview: RouletteWheelView? = null
+    private var spinFrame: RouletteSpinFrame? = null
     private var animator: ValueAnimator? = null
-    private val handler = Handler(Looper.getMainLooper())
-    private val hideOverlay = Runnable { spinDialog?.dismiss() }
     private val spinning get() = heldTable != null
     private val visibleGame get() = heldTable ?: game
     private var tableScroll: ScrollView? = null
@@ -57,7 +48,7 @@ internal class RouletteActivity : ResortActivity() {
         local = ChipDenomination(this, "roulette_v1")
         chip = local.chip.takeIf { it in CHIP_VALUES } ?: 100L
         session = openChipSession(savedInstanceState, { RouletteState(balance = it / CENTS_PER_CHIP) },
-            { it.balance * CENTS_PER_CHIP })
+            { it.balance * CENTS_PER_CHIP }, { it.history.isNotEmpty() && it.pending.isEmpty() })
         widget = savedInstanceState?.getInt("roulette_widget")?.coerceIn(WIDGETS.indices) ?: 0
         super.onCreate(savedInstanceState)
     }
@@ -69,9 +60,8 @@ internal class RouletteActivity : ResortActivity() {
 
     override fun onDestroy() {
         cancelAnimation()
-        spinDialog?.setOnDismissListener(null)
-        spinDialog?.dismiss()
-        spinDialog = null
+        wheelPreview = null
+        spinFrame = null
         heldTable = null
         super.onDestroy()
     }
@@ -81,6 +71,7 @@ internal class RouletteActivity : ResortActivity() {
         val position = if (revealResult) 0 else tableScroll?.scrollY ?: 0
         showResult = false
         tableScroll = null
+        wheelPreview = null
         var resultTarget: View? = null
         column().apply {
             put(gameHeader("欧式轮盘", "EUROPEAN ROULETTE", ::showHelp), MATCH, gameHeaderHeight)
@@ -142,6 +133,7 @@ internal class RouletteActivity : ResortActivity() {
     }
 
     private fun selectWidget(index: Int) {
+        if (spinning) return
         widget = index
         refresh()
     }
@@ -222,12 +214,18 @@ internal class RouletteActivity : ResortActivity() {
     }
 
     private fun overview(vertical: Boolean): View = with(ui) {
-        val round = visibleGame.history.firstOrNull()
+        val round = game.history.firstOrNull().takeUnless { spinning }
         val wheel = RouletteWheelView(this@RouletteActivity).apply {
             setBackgroundColor(Palette.panel)
-            if (round == null) showWheel(0f)
-            else showWheel(RouletteRim.landingOffset(round.pocket), ballRadius = 175f, pocket = round.pocket)
+            val frame = spinFrame
+            when {
+                frame != null -> showWheel(frame.offset, frame.ballAngle, frame.ballRadius)
+                round != null -> showWheel(RouletteRim.landingOffset(round.pocket),
+                    ballRadius = RouletteSpinMotion.POCKET_RADIUS, pocket = round.pocket)
+                else -> showWheel(0f)
+            }
         }
+        wheelPreview = wheel
         column().apply {
             if (vertical) setBackgroundColor(Palette.card) else {
                 background = outlined(Palette.card)
@@ -290,7 +288,7 @@ internal class RouletteActivity : ResortActivity() {
             flex(column().apply {
                 gravity = Gravity.CENTER_VERTICAL
                 if (round == null) {
-                    put(text("尚无结果", 11f, Palette.muted))
+                    put(text(if (spinning) "轮盘转动中" else "尚无结果", 11f, Palette.muted))
                 } else {
                     put(text(RouletteRules.color(round.pocket).title, 12f, bold = true))
                     gap(3)
@@ -425,7 +423,7 @@ internal class RouletteActivity : ResortActivity() {
     }
 
     private fun update(after: RouletteState): Boolean {
-        if (!commitTable(session, after)) return false
+        if (!commitTable(session, after, after.history.firstOrNull()?.id != game.history.firstOrNull()?.id)) return false
         refresh()
         return true
     }
@@ -433,96 +431,42 @@ internal class RouletteActivity : ResortActivity() {
     private fun spin() {
         if (spinning || game.pending.isEmpty()) return
         val before = game
-        widget = 0
-        val pocket = RouletteRules.spin()
-        val settled = game.settle(pocket)
-        val round = settled.history.first()
+        val roundState = before.settle(RouletteRules.spin())
+        val round = roundState.history.first()
         val motion = preferences.motion && (Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled())
-        if (motion) heldTable = before
-        else showResult = true
-        if (!update(settled)) {
+        val trajectory = if (motion) RouletteSpinMotion(before.history.firstOrNull()?.pocket, round.pocket) else null
+        widget = 0
+        showResult = true
+        if (trajectory != null) {
+            heldTable = before
+            spinFrame = trajectory.frame(0f)
+        }
+        if (!update(roundState)) {
             heldTable = null
+            spinFrame = null
             showResult = false
             return
         }
-        if (motion) presentSpin(round, before.history.firstOrNull()?.pocket)
-        else announceResult(round)
+        if (trajectory == null) announceResult(round) else animateSpin(trajectory, round)
     }
 
-    private fun presentSpin(round: RouletteRound, previous: Int?) = with(ui) {
-        val dialog = Dialog(this@RouletteActivity).apply {
-            requestWindowFeature(Window.FEATURE_NO_TITLE)
-            setCanceledOnTouchOutside(true)
-        }
-        var revealed = false
-        val wheel = RouletteWheelView(this@RouletteActivity).apply { setBackgroundColor(Palette.panel) }
-        val title = text("转动中", 24f, bold = true, gravity = Gravity.CENTER).fitValue()
-        val detail = text("", 13f, Palette.muted, bold = true).fitValue()
-        val close = button("关闭", null, small = true, action = dialog::dismiss)
-        val card = column().apply {
-            background = outlined(Palette.card)
-            pad(1, 1)
-            put(title, MATCH, if (metrics.short) 40 else 45)
-            rule(Palette.ink)
-            put(wheel, MATCH, if (metrics.short) 91 else 121)
-            rule(Palette.ink)
-            put(row().apply {
-                pad(9, 3)
-                flex(detail)
-                gap(8)
-                put(close, 68, MATCH)
-            }, MATCH, 42)
-        }
-        dialog.setContentView(card)
-        dialog.setOnDismissListener {
-            if (spinDialog === dialog) {
-                cancelAnimation()
-                spinDialog = null
-                heldTable = null
-                showResult = true
-                refresh()
-                if (!revealed) announceResult(round)
-            }
-        }
-        spinDialog = dialog
-        dialog.show()
-        dialog.window?.apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setLayout(dp((metrics.width - 26).coerceIn(200, 336)), WRAP)
-        }
-
-        val from = previous?.let(RouletteRim::landingOffset) ?: 0f
-        val stop = RouletteRim.landingOffset(round.pocket)
-        val turns = 720f + (stop - from + 360f) % 360f
-        wheel.showWheel(from)
+    private fun animateSpin(trajectory: RouletteSpinMotion, round: RouletteRound) {
         val rotation = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 1_050L
-            interpolator = DecelerateInterpolator(1.7f)
-            addUpdateListener { frame ->
-                val fraction = frame.animatedValue as Float
-                val angle = -90f + 23f * (1 - fraction) * sin(fraction * 15f)
-                val radialDrop = ((fraction - 0.78f) / 0.22f).coerceIn(0f, 1f)
-                wheel.showWheel(from + turns * fraction, angle, 226f - 51f * radialDrop)
+            duration = RouletteSpinMotion.DURATION_MILLIS
+            // The trajectory controls wheel speed and the ball's drop independently.
+            interpolator = LinearInterpolator()
+            addUpdateListener { timing ->
+                val frame = trajectory.frame(timing.animatedValue as Float)
+                spinFrame = frame
+                wheelPreview?.showWheel(frame.offset, frame.ballAngle, frame.ballRadius)
             }
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
-                    if (spinDialog !== dialog) return
-                    val color = RouletteRules.color(round.pocket)
-                    wheel.showWheel(stop, ballRadius = 175f, pocket = round.pocket)
-                    title.text = "${round.pocket}  ${color.title}"
-                    title.setTextColor(color.ink)
-                    detail.text = "净输赢 ${signedChips(round.net)}"
-                    detail.setTextColor(netColor(round.net))
-                    revealed = true
-                    title.announceForAccessibility("开出 ${round.pocket}，${color.title}。净输赢 ${signedChips(round.net)}")
-                    tick()
-                    val accessibility = this@RouletteActivity.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
-                    if (!accessibility.isTouchExplorationEnabled) {
-                        val timeout = if (Build.VERSION.SDK_INT >= 29) accessibility.getRecommendedTimeoutMillis(
-                            1_250, AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS,
-                        ) else 1_250
-                        handler.postDelayed(hideOverlay, timeout.toLong())
-                    }
+                    animator = null
+                    spinFrame = null
+                    heldTable = null
+                    refresh()
+                    announceResult(round)
                 }
             })
         }
@@ -531,7 +475,6 @@ internal class RouletteActivity : ResortActivity() {
     }
 
     private fun cancelAnimation() {
-        handler.removeCallbacks(hideOverlay)
         animator?.removeAllListeners()
         animator?.removeAllUpdateListeners()
         animator?.cancel()

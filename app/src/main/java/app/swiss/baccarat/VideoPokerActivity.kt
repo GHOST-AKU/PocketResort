@@ -34,7 +34,7 @@ internal class VideoPokerActivity : ResortActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         session = openChipSession(savedInstanceState, { VideoPokerState(balance = it / CENTS_PER_CHIP) },
-            VideoPokerState::settledChips)
+            VideoPokerState::settledChips, { it.round != null && !it.inPlay })
         widget = savedInstanceState?.getInt("poker_widget")?.coerceIn(WIDGETS.indices) ?: 0
         super.onCreate(savedInstanceState)
     }
@@ -434,7 +434,7 @@ internal class VideoPokerActivity : ResortActivity() {
     }
 
     private fun save(next: VideoPokerState?): Boolean {
-        if (next == null || !commitTable(session, next)) return false
+        if (next == null || !commitTable(session, next, game.inPlay && !next.inPlay)) return false
         if (preferences.haptics) root.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         return true
     }

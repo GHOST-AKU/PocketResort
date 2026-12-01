@@ -2,15 +2,23 @@ package app.swiss.baccarat
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.HorizontalScrollView
+import android.widget.TextView
+import android.widget.Toast
 
 internal class MainActivity : ResortActivity() {
     private var selected = 0
     private var direction = 0
+    private val handler = Handler(Looper.getMainLooper())
+    private var nextLotteryDraw: Long? = null
+    private var restLabel: TextView? = null
+    private val lobbyTick = Runnable { updateLobbyTime() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -20,7 +28,36 @@ internal class MainActivity : ResortActivity() {
 
     override fun onResume() {
         super.onResume()
+        nextLotteryDraw = ChipAccount.syncLottery(this).account.lottery.nextPendingDraw
         if (root.childCount > 0) refresh()
+        scheduleLobbyTick()
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(lobbyTick)
+        super.onPause()
+    }
+
+    private fun updateLobbyTime() {
+        val now = System.currentTimeMillis()
+        val draw = nextLotteryDraw
+        val remaining = LoungeStore.remainingMillis(this)
+        if (draw != null && draw <= now) {
+            nextLotteryDraw = ChipAccount.syncLottery(this, now).account.lottery.nextPendingDraw
+            refresh()
+        } else if ((restLabel != null) != (remaining > 0)) {
+            refresh()
+        } else {
+            restLabel?.text = "游戏休息中 · ${countdown(remaining)}"
+        }
+        scheduleLobbyTick()
+    }
+
+    private fun scheduleLobbyTick() {
+        handler.removeCallbacks(lobbyTick)
+        val draw = nextLotteryDraw
+        if (LoungeStore.remainingMillis(this) > 0) handler.postDelayed(lobbyTick, 1_000L)
+        else if (draw != null) handler.postDelayed(lobbyTick, (draw - System.currentTimeMillis()).coerceIn(1_000L, 30_000L))
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -41,10 +78,20 @@ internal class MainActivity : ResortActivity() {
                 artwork.animate().translationX(0f).alpha(1f).setDuration(180).start()
             }
         }
-        val play = button("进入${room.title}", Glyph.ARROW, prominent = true) { open(room) }
+        val rest = LoungeStore.remainingMillis(this@MainActivity)
+        val play = button(if (rest > 0 && room.table) "游戏休息中" else "进入${room.title}", Glyph.ARROW,
+            prominent = true) { open(room) }
+        restLabel = null
         column().apply {
             put(brandBar(inset), MATCH, if (compact) 55 else 72)
             rule(Palette.ink)
+            if (rest > 0) {
+                put(text("游戏休息中 · ${countdown(rest)}", 13f, Palette.red, bold = true).apply {
+                    pad(inset)
+                    restLabel = this
+                }, MATCH, 30)
+                rule(Palette.line)
+            }
             put(rewardsLink(inset), MATCH, if (metrics.compact) 40 else 46)
             rule(Palette.line)
             flex(column().apply {
@@ -180,5 +227,12 @@ internal class MainActivity : ResortActivity() {
         direction = 0
     }
 
-    private fun open(room: ResortRoom) = startActivity(Intent(this, room.destination))
+    private fun open(room: ResortRoom) {
+        val remaining = LoungeStore.remainingMillis(this)
+        if (room.table && remaining > 0) {
+            Toast.makeText(this, "游戏休息中 · ${countdown(remaining)}", Toast.LENGTH_SHORT).show()
+            return
+        }
+        startActivity(Intent(this, room.destination))
+    }
 }

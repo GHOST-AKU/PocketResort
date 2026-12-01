@@ -43,6 +43,7 @@ internal enum class Glyph(val drawable: Int) {
     BARS(R.drawable.ic_material_chart),
     LIST(R.drawable.ic_material_list),
     HELP(R.drawable.ic_material_help),
+    DRINK(R.drawable.ic_material_local_bar),
 }
 
 internal class CardView(

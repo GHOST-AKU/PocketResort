@@ -21,5 +21,9 @@ internal class ResortPreferences(context: Context) {
         get() = shared.getBoolean("two_panes", baccarat.getBoolean("two_panes", true))
         set(value) { shared.edit().putBoolean("two_panes", value).apply() }
 
+    var tableDrinks: Boolean
+        get() = shared.getBoolean("table_drinks", true)
+        set(value) { shared.edit().putBoolean("table_drinks", value).apply() }
+
     fun snapshot() = ResortOptions(motion, haptics, twoPanes)
 }

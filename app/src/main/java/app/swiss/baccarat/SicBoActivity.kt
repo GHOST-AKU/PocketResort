@@ -54,7 +54,7 @@ internal class SicBoActivity : ResortActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         store = ChipDenomination(this, "sic_bo")
         session = openChipSession(savedInstanceState, { SicBoState(balance = it / CENTS_PER_CHIP) },
-            { it.balance * CENTS_PER_CHIP })
+            { it.balance * CENTS_PER_CHIP }, { it.rounds.isNotEmpty() && it.pending.isEmpty() })
         chip = store.chip.takeIf { it in CHIP_VALUES } ?: 100L
         group = SicBoGroup.entries.getOrNull(savedInstanceState?.getInt("sic_bo_group") ?: 0)
             ?: SicBoGroup.SIZE_PARITY
@@ -495,7 +495,7 @@ internal class SicBoActivity : ResortActivity() {
     private fun roll() {
         if (rolling || table.pending.isEmpty()) return
         val before = table
-        if (!commitTable(session, table.settle(SicBoRules.roll()))) return
+        if (!commitTable(session, table.settle(SicBoRules.roll()), roundFinished = true)) return
         if (preferences.haptics) rollButton.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         revealResult = true
         val motionEnabled = preferences.motion && (Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled())

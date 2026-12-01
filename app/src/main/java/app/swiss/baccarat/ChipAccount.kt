@@ -2,6 +2,7 @@ package app.swiss.baccarat
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.util.AtomicFile
 import android.widget.Toast
@@ -22,7 +23,11 @@ internal const val CENTS_PER_CHIP = 100L
 // A round can multiply a wager before settlement. Leave headroom for intermediate payouts.
 private const val MAX_BALANCE = Long.MAX_VALUE / 1024
 
-internal data class ChipSnapshot(val balance: Long, val redeemed: Map<String, Long> = emptyMap()) {
+internal data class ChipSnapshot(
+    val balance: Long,
+    val redeemed: Map<String, Long> = emptyMap(),
+    val lottery: LotteryLedger = LotteryLedger(),
+) {
     fun owned(reward: Reward): Long = redeemed[reward.id] ?: 0L
 }
 
@@ -54,12 +59,82 @@ internal object ChipAccount {
     }
 
     @Synchronized
+    fun syncLottery(
+        context: Context,
+        now: Long = System.currentTimeMillis(),
+        watchedDraw: Long? = null,
+        draw: (Int) -> Int = NumberDraw::nextInt,
+    ): LotterySnapshot {
+        val app = context.applicationContext
+        val before = readAccount(app)
+        if (active?.context === app) return LotterySnapshot(before)
+        return settleLottery(app, before, now, watchedDraw, draw)
+    }
+
+    @Synchronized
+    fun buyLottery(
+        context: Context,
+        id: String,
+        number: Int,
+        drawAt: Long,
+        clock: () -> Long = System::currentTimeMillis,
+    ): LotterySale {
+        require(id.isNotEmpty() && id.length <= 64 && number in 0..999)
+        val app = context.applicationContext
+        val before = readAccount(app)
+        before.lottery.tickets.firstOrNull { it.id == id }?.let { return LotterySale(LotterySaleStatus.BOUGHT, it) }
+        if (active?.context === app) return LotterySale(LotterySaleStatus.TABLE_ACTIVE)
+        if (LoungeStore.remainingMillis(app) > 0) return LotterySale(LotterySaleStatus.RESTING)
+
+        val now = clock()
+        val settled = settleLottery(app, before, now, null, NumberDraw::nextInt)
+        if (!settled.saved) return LotterySale(LotterySaleStatus.SAVE_FAILED)
+        val account = settled.account
+        val window = LotteryRules.window(now, account.lottery.sealedThrough)
+        if (window.phase != LotteryPhase.SELLING) return LotterySale(LotterySaleStatus.CLOSED)
+        if (window.period.drawAt != drawAt) return LotterySale(LotterySaleStatus.PERIOD_CHANGED)
+        if (account.balance < LotteryRules.PRICE) return LotterySale(LotterySaleStatus.INSUFFICIENT)
+
+        val ticket = LotteryTicket(id, number, now, drawAt)
+        val after = account.copy(
+            balance = account.balance - LotteryRules.PRICE,
+            lottery = account.lottery.copy(tickets = listOf(ticket) + account.lottery.tickets),
+        )
+        return if (writeAccount(app, after)) LotterySale(LotterySaleStatus.BOUGHT, ticket)
+        else LotterySale(LotterySaleStatus.SAVE_FAILED)
+    }
+
+    private fun settleLottery(
+        app: Context, before: ChipSnapshot, now: Long, watchedDraw: Long?, draw: (Int) -> Int,
+    ): LotterySnapshot {
+        val change = before.lottery.advance(now, watchedDraw, draw)
+        if (change.ledger == before.lottery) return LotterySnapshot(before)
+        val balance = before.balance + change.paid
+        if (balance > MAX_BALANCE) return LotterySnapshot(before, saved = false)
+        val after = before.copy(balance = balance, lottery = change.ledger)
+        return if (writeAccount(app, after)) LotterySnapshot(after) else LotterySnapshot(before, saved = false)
+    }
+
+    @Synchronized
+    fun mayDrinkAtBreak(context: Context, sessionId: String?): Boolean {
+        val table = active?.takeIf { it.context === context.applicationContext }
+        return if (table == null) sessionId == null else table.id == sessionId && table.mayDrink()
+    }
+
+    @Synchronized
+    fun startDrinkRest(context: Context, sessionId: String?, drinkId: String): DrinkRestResult {
+        if (!mayDrinkAtBreak(context, sessionId)) return DrinkRestResult.NOT_AT_BREAK
+        return LoungeStore.startRest(context, drinkId)
+    }
+
+    @Synchronized
     fun <S : Any> enter(
         context: Context,
         room: String,
         resumeId: String?,
         create: (Long) -> S,
         settledBalance: (S) -> Long,
+        atDrinkBreak: (S) -> Boolean = { false },
     ): TableSession<S> {
         val app = context.applicationContext
         val previous = active
@@ -68,8 +143,8 @@ internal object ChipAccount {
             @Suppress("UNCHECKED_CAST")
             return previous as TableSession<S>
         }
-        val balance = readAccount(app).balance
-        return TableSession(app, room, UUID.randomUUID().toString(), create(balance), balance, settledBalance)
+        val balance = syncLottery(app).account.balance
+        return TableSession(app, room, UUID.randomUUID().toString(), create(balance), balance, settledBalance, atDrinkBreak)
             .also { active = it }
     }
 
@@ -78,7 +153,7 @@ internal object ChipAccount {
 
     @Synchronized
     fun <S : Any> update(session: TableSession<S>, next: S): Boolean {
-        if (active !== session) return false
+        if (active !== session || LoungeStore.remainingMillis(session.context) > 0) return false
         val previous = session.settledBalance(session.state)
         val settled = session.settledBalance(next)
         val balance = session.balance + (settled - previous)
@@ -102,8 +177,10 @@ internal object ChipAccount {
     @Synchronized
     fun reset(context: Context): Boolean {
         val app = context.applicationContext
-        val account = readAccount(app)
-        if (!writeAccount(app, account.copy(balance = INITIAL_BALANCE))) return false
+        val restored = readAccount(app).copy(balance = INITIAL_BALANCE)
+        if (!writeAccount(app, restored)) {
+            return false
+        }
         active = null
         return true
     }
@@ -132,7 +209,7 @@ internal object ChipAccount {
                 if (quantity <= 0 || put(id, quantity) != null) throw IOException("Invalid reward quantity")
             }
         }
-        ChipSnapshot(balance, redeemed)
+        ChipSnapshot(balance, redeemed, input.readLotteryLedger())
     }
 
     private fun writeAccount(context: Context, account: ChipSnapshot): Boolean {
@@ -150,6 +227,7 @@ internal object ChipAccount {
                 output.writeUTF(id)
                 output.writeLong(quantity)
             }
+            output.writeLotteryLedger(account.lottery)
             file.finishWrite(stream)
             readSnapshot(file) == account
         } catch (_: IOException) {
@@ -167,7 +245,13 @@ internal class TableSession<S : Any>(
     initial: S,
     startingBalance: Long,
     val settledBalance: (S) -> Long,
+    private val atDrinkBreak: (S) -> Boolean,
 ) {
+    private var completedRounds = 0L
+
+    fun nextRoundSequence() = ++completedRounds
+    fun mayDrink() = atDrinkBreak(state)
+
     var state = initial
         internal set
     var balance = startingBalance
@@ -190,21 +274,46 @@ internal abstract class ChipSessionActivity : Activity() {
         savedInstanceState: Bundle?,
         create: (Long) -> S,
         settledBalance: (S) -> Long,
+        atDrinkBreak: (S) -> Boolean = { false },
     ): TableSession<S> =
-        ChipAccount.enter(this, javaClass.name, savedInstanceState?.getString(SESSION_ID), create, settledBalance)
+        ChipAccount.enter(this, javaClass.name, savedInstanceState?.getString(SESSION_ID), create, settledBalance, atDrinkBreak)
             .also { chipSession = it }
 
     internal fun currentChipSession(): TableSession<*>? = chipSession
 
-    protected fun <S : Any> commitTable(session: TableSession<S>, next: S): Boolean {
-        if (session.save(next)) return true
-        Toast.makeText(this, "无法更新统一筹码账户，请重试。", Toast.LENGTH_SHORT).show()
-        return false
+    protected fun <S : Any> commitTable(session: TableSession<S>, next: S, roundFinished: Boolean = false): Boolean {
+        if (LoungeStore.remainingMillis(this) > 0) {
+            finish()
+            return false
+        }
+        if (!session.save(next)) {
+            Toast.makeText(this, "无法更新统一筹码账户，请重试。", Toast.LENGTH_SHORT).show()
+            return false
+        }
+        if (roundFinished && ResortPreferences(this).tableDrinks) {
+            val round = session.nextRoundSequence()
+            LoungeStore.maybeGift(this, "${session.id}:$round")?.let { drink ->
+                findViewById<android.view.ViewGroup>(android.R.id.content)?.let { content ->
+                    content.post {
+                        if (!isDestroyed && !isFinishing) {
+                            val host = content.getChildAt(0) as? android.widget.FrameLayout
+                            if (host != null) showDrinkNotice(host, drink.title)
+                        }
+                    }
+                }
+            }
+        }
+        return true
+    }
+
+    protected fun openTableLounge() {
+        val current = chipSession ?: return
+        startActivity(Intent(this, LoungeActivity::class.java).putExtra(LoungeActivity.TABLE_SESSION, current.id))
     }
 
     override fun onResume() {
         super.onResume()
-        chipSession?.let { if (!ChipAccount.isCurrent(it)) finish() }
+        chipSession?.let { if (!ChipAccount.isCurrent(it) || LoungeStore.remainingMillis(this) > 0) finish() }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

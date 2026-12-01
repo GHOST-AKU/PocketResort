@@ -86,11 +86,17 @@ internal abstract class ResortActivity : ChipSessionActivity() {
             gap(if (metrics.short) 8 else 10)
             val titleBlock = column().apply {
                 gravity = Gravity.CENTER_VERTICAL
-                put(text(title, if (metrics.short) 23f else 28f, TablePalette.ink, bold = true), WRAP)
+                val titleSize = when {
+                    metrics.width < 345 && title.length > 4 -> 20f
+                    metrics.short -> 23f
+                    else -> 28f
+                }
+                put(text(title, titleSize, TablePalette.ink, bold = true), WRAP)
                 gap(2)
                 put(label(english, if (metrics.short) 8f else 10f, TablePalette.ink), WRAP)
             }
-            if (metrics.width >= 405) {
+            val offlineWidth = if (title.length >= 6) 465 else 405
+            if (metrics.width >= offlineWidth) {
                 put(titleBlock, WRAP, MATCH)
                 gap(14)
                 put(View(context).apply { setBackgroundColor(TablePalette.ink) }, 1, 30)
@@ -105,7 +111,8 @@ internal abstract class ResortActivity : ChipSessionActivity() {
             } else {
                 flex(titleBlock)
             }
-            help?.let { put(iconButton(Glyph.HELP, "查看${title}玩法", it), 42, MATCH) }
+            help?.let { put(iconButton(Glyph.HELP, "查看${title}玩法", it), 40, MATCH) }
+            put(iconButton(Glyph.DRINK, "桌边点单", ::openTableLounge), 39, MATCH)
             put(iconButton(Glyph.SETTINGS, "全局设置", ::openSettings), 42, MATCH)
         }
     }

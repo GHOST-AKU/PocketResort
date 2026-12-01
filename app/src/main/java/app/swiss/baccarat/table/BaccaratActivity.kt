@@ -50,7 +50,8 @@ internal class BaccaratActivity : ChipSessionActivity() {
         appliedOptions = preferences.snapshot()
         local = ChipDenomination(this, "baccarat")
         ui = UiKit(this)
-        session = openChipSession(savedInstanceState, { GameState(availableBank = it) }, GameState::availableBank)
+        session = openChipSession(savedInstanceState, { GameState(availableBank = it) }, GameState::availableBank,
+            { it.history.isNotEmpty() && it.staked == 0 })
         screen = enumValueOr(savedInstanceState?.getString("screen"), Screen.GAME)
         page = enumValueOr(savedInstanceState?.getString("page"), Page.TABLE)
         companion = enumValueOr(savedInstanceState?.getString("companion"), Page.ROADS)
@@ -167,7 +168,7 @@ internal class BaccaratActivity : ChipSessionActivity() {
                 gap(2)
                 put(label("BACCARAT", if (metrics.short) 8f else 10f, Palette.ink), WRAP)
             }, if (metrics.short) 79 else 96, MATCH)
-            if (metrics.width >= 405) {
+            if (metrics.width >= 425) {
                 gap(14)
                 put(View(context).apply { setBackgroundColor(Palette.ink) }, 1, 30)
                 gap(12)
@@ -186,6 +187,8 @@ internal class BaccaratActivity : ChipSessionActivity() {
             }) else null
             put(iconButton(Glyph.SHOE, "换牌靴", shoeAction), 42, MATCH)
             put(iconButton(Glyph.HELP, "查看百家乐玩法", help), 42, MATCH)
+            val loungeAction: (() -> Unit)? = if (revealStep == null) ::openTableLounge else null
+            put(iconButton(Glyph.DRINK, "桌边点单", loungeAction), 38, MATCH)
             put(iconButton(Glyph.SETTINGS, "全局设置", settings), 42, MATCH)
         }
     }
@@ -425,7 +428,7 @@ internal class BaccaratActivity : ChipSessionActivity() {
     }
 
     private fun update(next: GameState): Boolean {
-        if (!commitTable(session, next)) return false
+        if (!commitTable(session, next, next.history.size > game.history.size)) return false
         render()
         return true
     }

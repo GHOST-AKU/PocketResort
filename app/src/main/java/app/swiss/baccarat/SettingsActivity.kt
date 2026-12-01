@@ -48,6 +48,10 @@ internal class SettingsActivity : ResortActivity() {
             put(toggle("宽屏双栏", "空间充足时并排显示牌桌和控制区", preferences.twoPanes) {
                 preferences.twoPanes = it
             }, MATCH, 64)
+            rule()
+            put(toggle("桌边赠饮", "每局结算后有机会收到酒廊饮品", preferences.tableDrinks) {
+                preferences.tableDrinks = it
+            }, MATCH, 64)
             rule(Palette.ink)
         }
     }
@@ -75,7 +79,7 @@ internal class SettingsActivity : ResortActivity() {
             gap(6)
             put(text(chipAmount(ChipAccount.balance(context)), 27f, Palette.red, bold = true, mono = true))
             gap(6)
-            put(text("六款游戏共享余额。返回大厅清除本桌进度，未结算的下注会退回。", 13f, Palette.muted, lines = 3))
+            put(text("所有牌桌共享余额。返回大厅清除本桌进度，未结算的下注会退回。", 13f, Palette.muted, lines = 3))
             gap(11)
             put(button("恢复 10,000 筹码", null, small = true, action = ::confirmReset), MATCH, 44)
             gap(15)
@@ -90,7 +94,7 @@ internal class SettingsActivity : ResortActivity() {
     private fun confirmReset() {
         MaterialAlertDialogBuilder(this)
             .setTitle("恢复统一筹码账户？")
-            .setMessage("将共享余额设为 10,000 筹码，并退出当前牌桌。已兑换的礼遇会保留。")
+            .setMessage("将共享余额设为 10,000 筹码，并退出当前牌桌。已兑换的礼遇、票根和饮品会保留。")
             .setNegativeButton("取消", null)
             .setPositiveButton("恢复") { _, _ ->
                 if (ChipAccount.reset(this)) {
