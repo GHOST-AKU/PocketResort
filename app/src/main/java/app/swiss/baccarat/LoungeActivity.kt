@@ -21,6 +21,7 @@ internal class LoungeActivity : ResortActivity() {
     private val tableId get() = intent.getStringExtra(TABLE_SESSION)
     private var page = 0
     private var recipe = DrinkRecipe()
+    private var category: DrinkCategory? = null
     private var drinkName = ""
     private var drinks = emptyList<DrinkRecord>()
     private var list: ScrollView? = null
@@ -29,6 +30,7 @@ internal class LoungeActivity : ResortActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         savedInstanceState?.let {
             page = it.getInt("lounge_page").coerceIn(TABS.indices)
+            category = DrinkCategory.entries.getOrNull(it.getInt("lounge_category", -1))
             showCount = it.getInt("lounge_count", 24).coerceAtLeast(24)
             drinkName = it.getString("lounge_name").orEmpty()
             recipe = DrinkRecipe(
@@ -36,6 +38,9 @@ internal class LoungeActivity : ResortActivity() {
                 DrinkBase.entries[it.getInt("lounge_base").coerceIn(DrinkBase.entries.indices)],
                 DrinkFlavor.entries[it.getInt("lounge_flavor").coerceIn(DrinkFlavor.entries.indices)],
                 DrinkEffect.entries[it.getInt("lounge_effect").coerceIn(DrinkEffect.entries.indices)],
+                DrinkIce.entries[it.getInt("lounge_ice").coerceIn(DrinkIce.entries.indices)],
+                DrinkGarnish.entries[it.getInt("lounge_garnish").coerceIn(DrinkGarnish.entries.indices)],
+                DrinkMixer.entries[it.getInt("lounge_mixer").coerceIn(DrinkMixer.entries.indices)],
             )
         }
         drinks = LoungeStore.records(this)
@@ -44,12 +49,16 @@ internal class LoungeActivity : ResortActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt("lounge_page", page)
+        outState.putInt("lounge_category", category?.ordinal ?: -1)
         outState.putInt("lounge_count", showCount)
         outState.putString("lounge_name", drinkName)
         outState.putInt("lounge_cup", recipe.cup.ordinal)
         outState.putInt("lounge_base", recipe.base.ordinal)
         outState.putInt("lounge_flavor", recipe.flavor.ordinal)
         outState.putInt("lounge_effect", recipe.effect.ordinal)
+        outState.putInt("lounge_ice", recipe.ice.ordinal)
+        outState.putInt("lounge_garnish", recipe.garnish.ordinal)
+        outState.putInt("lounge_mixer", recipe.mixer.ordinal)
         super.onSaveInstanceState(outState)
     }
 
@@ -64,10 +73,15 @@ internal class LoungeActivity : ResortActivity() {
         if (position > 0) scroll.post { scroll.scrollTo(0, position) }
         list = scroll
 
+        val panel = if (page == 0) column().apply {
+            put(menuFilters(), MATCH, 47)
+            rule(Palette.line)
+            flex(scroll)
+        } else scroll
         column().apply {
             put(header("度假村酒廊", "RESORT LOUNGE"), MATCH, if (metrics.short) 53 else 64)
             rule(Palette.ink)
-            flex(tableSidebar(TABS, page, 43, ::select, scroll))
+            flex(tableSidebar(TABS, page, 43, ::select, panel))
         }
     }
 
@@ -77,18 +91,41 @@ internal class LoungeActivity : ResortActivity() {
         refresh()
     }
 
+    private fun UiKit.menuFilters() = row().apply {
+        setBackgroundColor(Palette.paper)
+        pad(metrics.gutter, 3)
+        val options = listOf(null) + DrinkCategory.entries
+        options.forEachIndexed { index, filter ->
+            if (index > 0) gap(4)
+            flex(choice(filter?.tab ?: "全部", filter?.title ?: "全部饮品", filter == category) {
+                category = filter
+                list = null
+                refresh()
+            })
+        }
+    }
+
     private fun UiKit.menu() = column().apply {
         setBackgroundColor(Palette.paper)
         pad(metrics.gutter, 10)
-        put(tableTitle("酒廊酒单", "免费点单"))
-        val columns = if (metrics.wide || metrics.width >= 360) 2 else 1
-        LoungeMenu.entries.chunked(columns).forEach { items ->
+        val items = when (val selected = category) {
+            null -> LoungeMenu.entries
+            DrinkCategory.ALCOHOL_FREE -> LoungeMenu.entries.filter { !it.recipe.base.alcoholic }
+            else -> LoungeMenu.entries.filter { it.category == selected }
+        }
+        put(tableTitle(category?.title ?: "酒廊酒单", "${items.size} 杯 · 免费点单"))
+        val columns = when {
+            metrics.width >= 850 -> 3
+            metrics.width >= 360 -> 2
+            else -> 1
+        }
+        items.chunked(columns).forEach { section ->
             gap(7)
             put(row().apply {
                 gravity = Gravity.TOP
-                items.forEachIndexed { index, item ->
+                repeat(columns) { index ->
                     if (index > 0) gap(7)
-                    flex(menuCard(item), WRAP)
+                    flex(section.getOrNull(index)?.let { menuCard(it) } ?: View(context), WRAP)
                 }
             }, MATCH, WRAP)
         }
@@ -110,16 +147,26 @@ internal class LoungeActivity : ResortActivity() {
             gap(3)
             put(text(item.description, 11f, Palette.muted, lines = 2))
             gap(7)
-            put(button("点单", null, small = true, action = { order(item) }).apply {
-                contentDescription = "点单 ${item.title}"
+            put(row().apply {
+                flex(button("点单", null, small = true, action = { order(item) }).apply {
+                    contentDescription = "点单 ${item.title}"
+                })
+                gap(4)
+                flex(textButton("用此配方") { loadRecipe(item.title, item.recipe) }.apply {
+                    textSize = 12f
+                    pad(2)
+                    contentDescription = "用此配方 ${item.title}"
+                }, weight = 1.25f)
             }, MATCH, 43)
         })
     }
 
     private fun UiKit.recipeSummary() = column().apply {
-        put(tableMetrics("杯型" to recipe.cup.title, "基底" to recipe.base.title))
+        put(tableMetrics("基底" to recipe.base.title, "辅料" to recipe.mixer.title))
         rule(Palette.line)
-        put(tableMetrics("风味" to recipe.flavor.title, "特效" to recipe.effect.title))
+        put(tableMetrics("风味" to recipe.flavor.title, "冰型" to recipe.ice.title))
+        rule(Palette.line)
+        put(tableMetrics("装饰" to recipe.garnish.title, "特效" to recipe.effect.title))
     }
 
     private fun UiKit.mixer() = column().apply {
@@ -141,15 +188,18 @@ internal class LoungeActivity : ResortActivity() {
     private fun UiKit.preview() = column().apply {
         setBackgroundColor(Palette.panel)
         put(tableTitle("预览", recipe.cup.title))
-        put(DrinkGlass(context, recipe), MATCH, if (metrics.short) 116 else 162)
-        put(recipeSummary())
+        put(DrinkGlass(context, recipe), MATCH, if (metrics.wide) 162 else 123)
+        if (metrics.wide) put(recipeSummary())
     }
 
     private fun UiKit.mixerControls() = column().apply {
         put(tableTitle("自助调酒", "MIX"))
         put(option("杯型", recipe.cup, DrinkCup.entries, DrinkCup::title) { recipe = recipe.copy(cup = it) }, MATCH, 47)
         put(option("基底", recipe.base, DrinkBase.entries, DrinkBase::title) { recipe = recipe.copy(base = it) }, MATCH, 47)
+        put(option("辅料", recipe.mixer, DrinkMixer.entries, DrinkMixer::title) { recipe = recipe.copy(mixer = it) }, MATCH, 47)
         put(option("风味", recipe.flavor, DrinkFlavor.entries, DrinkFlavor::title) { recipe = recipe.copy(flavor = it) }, MATCH, 47)
+        put(option("冰型", recipe.ice, DrinkIce.entries, DrinkIce::title) { recipe = recipe.copy(ice = it) }, MATCH, 47)
+        put(option("装饰", recipe.garnish, DrinkGarnish.entries, DrinkGarnish::title) { recipe = recipe.copy(garnish = it) }, MATCH, 47)
         put(option("特效", recipe.effect, DrinkEffect.entries, DrinkEffect::title) { recipe = recipe.copy(effect = it) }, MATCH, 47)
         if (recipe.effect == DrinkEffect.DIGITALIS) {
             put(tableNote("毛地黄 ·《007：皇家赌场》彩蛋。主动确认饮用后，全部游戏休息 8 小时。"))
@@ -170,7 +220,11 @@ internal class LoungeActivity : ResortActivity() {
             })
         }, MATCH, 45)
         gap(5)
-        put(button("调制并保存", null, prominent = true, action = ::mix), MATCH, 47)
+        put(row().apply {
+            flex(textButton("重置") { loadRecipe("", DrinkRecipe()) })
+            gap(6)
+            flex(button("调制并保存", null, prominent = true, action = ::mix), weight = 2f)
+        }, MATCH, 47)
     }
 
     private fun <T> UiKit.option(field: String, selected: T, options: List<T>, label: (T) -> String, update: (T) -> Unit): View =
@@ -209,6 +263,12 @@ internal class LoungeActivity : ResortActivity() {
 
     private fun order(menu: LoungeMenu) = saved(LoungeStore.order(this, menu))
 
+    private fun loadRecipe(title: String, draft: DrinkRecipe) {
+        recipe = draft
+        drinkName = title
+        select(1)
+    }
+
     private fun mix() = saved(LoungeStore.mix(this, drinkName, recipe))
 
     private fun saved(drink: DrinkRecord?) {
@@ -230,7 +290,13 @@ internal class LoungeActivity : ResortActivity() {
                 pad(12, 4)
                 put(glass, MATCH, if (metrics.short) 104 else 132)
                 put(infoRow("饮品来源", drink.source.title))
+                put(infoRow("杯型", drink.recipe.cup.title))
+                put(infoRow("基底", drink.recipe.base.title))
+                put(infoRow("辅料", drink.recipe.mixer.title))
                 put(infoRow("风味", drink.recipe.flavor.title))
+                put(infoRow("冰型", drink.recipe.ice.title))
+                put(infoRow("装饰", drink.recipe.garnish.title))
+                put(infoRow("特效", drink.recipe.effect.title))
                 put(infoRow("保存时间", date(drink.createdAt)))
                 if (special) put(tableNote(if (drink.consumed) "已饮用" else "毛地黄 · 确认饮用后，所有游戏休息 8 小时。"))
             }))
@@ -239,11 +305,7 @@ internal class LoungeActivity : ResortActivity() {
             options.setPositiveButton("饮用…") { _, _ -> confirmRest(drink) }
         } else {
             options.setPositiveButton(if (justMade) "收下" else "再调一杯") { _, _ ->
-                if (!justMade) {
-                    recipe = drink.recipe
-                    drinkName = drink.title
-                    select(1)
-                }
+                if (!justMade) loadRecipe(drink.title, drink.recipe)
             }
         }
         options.show()

@@ -11,8 +11,8 @@ android {
         applicationId = "app.swiss.baccarat"
         minSdk = 23
         targetSdk = 35
-        versionCode = 12
-        versionName = "5.1"
+        versionCode = 13
+        versionName = "5.2"
         resValue("string", "resort_version", versionName!!)
     }
 

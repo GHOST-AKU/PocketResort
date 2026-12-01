@@ -13,40 +13,6 @@ import java.security.SecureRandom
 import java.util.Locale
 import java.util.UUID
 
-internal enum class DrinkCup(val title: String) {
-    HIGHBALL("高球杯"), TUMBLER("古典杯"), COUPE("马天尼杯"),
-}
-
-internal enum class DrinkBase(val title: String, val tone: Int) {
-    SODA("气泡水", 0xffcfebdf.toInt()),
-    TEA("冰茶", 0xffb97745.toInt()),
-    RUBY("红色气泡", 0xffc85057.toInt()),
-    COCKTAIL("鸡尾酒基底", 0xffded3aa.toInt()),
-}
-
-internal enum class DrinkFlavor(val title: String, val tone: Int) {
-    PLAIN("原味", 0), CITRUS("柠檬", 0xfff4cc69.toInt()),
-    PEACH("蜜桃", 0xffeda399.toInt()), BERRY("莓果", 0xffac4d64.toInt()),
-}
-
-internal enum class DrinkEffect(val title: String) {
-    NONE("无特效"), SPARKLE("像素气泡"), BLOOM("花影"), DIGITALIS("毛地黄"),
-}
-
-internal data class DrinkRecipe(
-    val cup: DrinkCup = DrinkCup.HIGHBALL,
-    val base: DrinkBase = DrinkBase.SODA,
-    val flavor: DrinkFlavor = DrinkFlavor.CITRUS,
-    val effect: DrinkEffect = DrinkEffect.NONE,
-)
-
-internal enum class LoungeMenu(val title: String, val description: String, val recipe: DrinkRecipe) {
-    LEMON("柠檬苏打", "无酒精 · 清爽", DrinkRecipe(effect = DrinkEffect.SPARKLE)),
-    PEACH("蜜桃冰茶", "无酒精 · 果香", DrinkRecipe(DrinkCup.TUMBLER, DrinkBase.TEA, DrinkFlavor.PEACH)),
-    RUBY("红桃气泡", "无酒精 · 莓果", DrinkRecipe(DrinkCup.COUPE, DrinkBase.RUBY, DrinkFlavor.BERRY, DrinkEffect.BLOOM)),
-    MARTINI("晚场马天尼", "酒精主题 · 清冽", DrinkRecipe(DrinkCup.COUPE, DrinkBase.COCKTAIL, DrinkFlavor.PLAIN)),
-}
-
 internal enum class DrinkSource(val title: String) {
     ORDER("酒单"), MIX("自助调酒"), GIFT("桌边赠饮"),
 }
@@ -178,6 +144,9 @@ internal object LoungeStore {
                             DrinkBase.valueOf(item.getString("base")),
                             DrinkFlavor.valueOf(item.getString("flavor")),
                             DrinkEffect.valueOf(item.getString("effect")),
+                            DrinkIce.valueOf(item.optString("ice", DrinkIce.CUBES.name)),
+                            DrinkGarnish.valueOf(item.optString("garnish", DrinkGarnish.NONE.name)),
+                            DrinkMixer.valueOf(item.optString("mixer", DrinkMixer.NONE.name)),
                         ),
                         DrinkSource.valueOf(item.getString("source")), item.getLong("created"), item.optBoolean("consumed"),
                     )
@@ -197,6 +166,8 @@ internal object LoungeStore {
                 .put("id", drink.id).put("title", drink.title)
                 .put("cup", drink.recipe.cup.name).put("base", drink.recipe.base.name)
                 .put("flavor", drink.recipe.flavor.name).put("effect", drink.recipe.effect.name)
+                .put("ice", drink.recipe.ice.name).put("garnish", drink.recipe.garnish.name)
+                .put("mixer", drink.recipe.mixer.name)
                 .put("source", drink.source.name).put("created", drink.createdAt).put("consumed", drink.consumed))
         }
         val rest = ledger.rest?.let {
