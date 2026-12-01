@@ -6,7 +6,7 @@ import android.graphics.Paint
 import android.view.Gravity
 import android.view.MotionEvent
 import android.widget.LinearLayout
-import android.widget.TextView
+import androidx.appcompat.widget.AppCompatTextView
 import app.swiss.baccarat.table.Palette
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -133,7 +133,7 @@ internal class ScratchBoard(
         }
     }
 
-    private class Tile(context: Context) : TextView(context) {
+    private class Tile(context: Context) : AppCompatTextView(context) {
         var covered = true
         private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0x306d513e
