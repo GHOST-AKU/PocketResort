@@ -8,7 +8,7 @@ import android.graphics.Typeface
 import android.view.View
 import kotlin.math.min
 
-internal enum class ResortArt { CARDS, TWENTY_ONE, WHEEL, SLOTS, DICE, POKER }
+internal enum class ResortArt { CARDS, TWENTY_ONE, WHEEL, SLOTS, DICE, POKER, NUMBERS, TICKET, GLASS }
 
 internal class ResortIllustration(context: Context, private val art: ResortArt) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -23,7 +23,7 @@ internal class ResortIllustration(context: Context, private val art: ResortArt) 
         val ground = when (art) {
             ResortArt.CARDS, ResortArt.POKER -> Palette.red
             ResortArt.TWENTY_ONE, ResortArt.SLOTS -> Palette.ink
-            ResortArt.WHEEL, ResortArt.DICE -> Palette.panel
+            ResortArt.WHEEL, ResortArt.DICE, ResortArt.NUMBERS, ResortArt.TICKET, ResortArt.GLASS -> Palette.panel
         }
         canvas.drawColor(ground)
         val size = min(width / 288f, height / 220f)
@@ -69,8 +69,59 @@ internal class ResortIllustration(context: Context, private val art: ResortArt) 
                 card(canvas, -4f, -8f, -1f, "Q", false)
                 card(canvas, 52f, 10f, 15f, "K", false)
             }
+            ResortArt.NUMBERS -> numberTile(canvas, false)
+            ResortArt.TICKET -> numberTile(canvas, true)
+            ResortArt.GLASS -> drink(canvas)
         }
         canvas.restore()
+    }
+
+    private fun numberTile(canvas: Canvas, ticket: Boolean) {
+        paint.color = Palette.card
+        canvas.drawRoundRect(-88f, -63f, 88f, 64f, 8f, 8f, paint)
+        paint.color = Palette.ink
+        canvas.drawRect(-88f, -63f, 88f, -39f, paint)
+        paint.color = Palette.card
+        paint.typeface = mono
+        paint.textAlign = Paint.Align.CENTER
+        paint.textSize = 13f
+        canvas.drawText(if (ticket) "DAILY DRAW" else "NUMBER DRAW", 0f, -46f, paint)
+        for ((index, number) in listOf("0", "7", "4").withIndex()) {
+            val x = -51f + index * 51
+            paint.color = if (index == 1) Palette.red else Palette.ink
+            canvas.drawRoundRect(x - 20f, -21f, x + 20f, 33f, 4f, 4f, paint)
+            paint.color = Palette.card
+            paint.textSize = 27f
+            canvas.drawText(number, x, 15f, paint)
+        }
+    }
+
+    private fun drink(canvas: Canvas) {
+        val silhouette = android.graphics.Path().apply {
+            moveTo(-72f, -52f)
+            lineTo(72f, -52f)
+            lineTo(9f, 19f)
+            lineTo(9f, 58f)
+            lineTo(43f, 58f)
+            lineTo(43f, 66f)
+            lineTo(-43f, 66f)
+            lineTo(-43f, 58f)
+            lineTo(-9f, 58f)
+            lineTo(-9f, 19f)
+            close()
+        }
+        paint.color = Palette.ink
+        canvas.drawPath(silhouette, paint)
+        paint.color = Palette.red
+        canvas.drawPath(android.graphics.Path().apply {
+            moveTo(-51f, -42f)
+            lineTo(51f, -42f)
+            lineTo(0f, 11f)
+            close()
+        }, paint)
+        paint.color = Palette.card
+        canvas.drawCircle(-15f, -28f, 5f, paint)
+        canvas.drawCircle(8f, -22f, 3f, paint)
     }
 
     private fun card(canvas: Canvas, x: Float, y: Float, angle: Float, rank: String?, red: Boolean) {

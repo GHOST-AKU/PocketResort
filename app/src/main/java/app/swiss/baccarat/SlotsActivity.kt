@@ -36,7 +36,7 @@ internal class SlotsActivity : ResortActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         session = openChipSession(savedInstanceState, { SlotsState(balance = it / CENTS_PER_CHIP) },
-            { it.balance * CENTS_PER_CHIP })
+            { it.balance * CENTS_PER_CHIP }, { it.spins > 0 })
         widget = savedInstanceState?.getInt("slots_widget")?.coerceIn(WIDGETS.indices) ?: 0
         super.onCreate(savedInstanceState)
     }
@@ -360,7 +360,7 @@ internal class SlotsActivity : ResortActivity() {
         if (spinning) return
         val next = game.spin(random::nextInt) ?: return
         val previous = game
-        if (!commitTable(session, next)) return
+        if (!commitTable(session, next, roundFinished = true)) return
         revealReels = true
         val useMotion = preferences.motion && (Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled())
         if (!useMotion) {

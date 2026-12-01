@@ -40,7 +40,8 @@ internal class BlackjackActivity : ResortActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        session = openChipSession(savedInstanceState, { BlackjackState(balance = it) }, BlackjackState::settledChips)
+        session = openChipSession(savedInstanceState, { BlackjackState(balance = it) }, BlackjackState::settledChips,
+            { it.history.isNotEmpty() && (it.phase == BlackjackPhase.RESULT || it.phase == BlackjackPhase.BET && it.pending == 0L) })
         panel = Panel.entries.getOrElse(savedInstanceState?.getInt("panel") ?: Panel.OVERVIEW.ordinal) {
             Panel.OVERVIEW
         }
@@ -566,7 +567,7 @@ internal class BlackjackActivity : ResortActivity() {
         if (preferences.haptics) root.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         val previous = game
         val usedKeyboard = root.findFocus() != null
-        if (!commitTable(session, next)) return
+        if (!commitTable(session, next, next.history.size > previous.history.size)) return
         refresh()
         if (game.phase == BlackjackPhase.PLAY && game.hands.size > 1 &&
             (game.activeHand != previous.activeHand || game.hands.size != previous.hands.size)) {

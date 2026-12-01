@@ -20,6 +20,14 @@
         <activity android:name=".SlotsActivity" android:theme="@style/BaccaratTheme" android:exported="false" />
         <activity android:name=".SicBoActivity" android:theme="@style/BaccaratTheme" android:exported="false" />
         <activity android:name=".VideoPokerActivity" android:theme="@style/BaccaratTheme" android:exported="false" />
+        <activity android:name=".KenoActivity" android:theme="@style/BaccaratTheme" android:exported="false" />
+        <activity android:name=".CrapsActivity" android:theme="@style/BaccaratTheme" android:exported="false" />
+        <activity android:name=".ThreePokerActivity" android:theme="@style/BaccaratTheme" android:exported="false" />
+        <activity android:name=".BingoActivity" android:theme="@style/BaccaratTheme" android:exported="false" />
+        <activity android:name=".HoldemActivity" android:theme="@style/BaccaratTheme" android:exported="false" />
+        <activity android:name=".PaiGowActivity" android:theme="@style/BaccaratTheme" android:exported="false" />
+        <activity android:name=".LotteryActivity" android:exported="false" />
+        <activity android:name=".LoungeActivity" android:exported="false" />
         <activity android:name=".RewardsActivity" android:exported="false" />
         <activity android:name=".SettingsActivity" android:exported="false" />
     </application>

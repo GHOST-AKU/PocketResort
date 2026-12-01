@@ -47,7 +47,7 @@ internal class SicBoDiceView(context: Context) : View(context) {
             canvas.save()
             canvas.translate((index - 1) * 94f, lift)
             canvas.rotate(angle)
-            drawDie(canvas, face)
+            drawTableDie(canvas, paint, face)
             canvas.restore()
         }
         canvas.restore()
@@ -73,36 +73,36 @@ internal class SicBoDiceView(context: Context) : View(context) {
         canvas.drawRoundRect(-149f, -1f, -141f, 1f, 1f, 1f, paint)
         canvas.drawRoundRect(141f, -1f, 149f, 1f, 1f, 1f, paint)
     }
+}
 
-    private fun drawDie(canvas: Canvas, face: Int?) {
-        paint.color = 0x70000000
-        canvas.drawRoundRect(-27f, -24f, 29f, 31f, 5f, 5f, paint)
-        paint.color = 0xffc4b69f.toInt()
-        canvas.drawRoundRect(-26f, -22f, 27f, 29f, 5f, 5f, paint)
-        paint.color = Palette.card
-        canvas.drawRoundRect(-26f, -26f, 26f, 26f, 3f, 3f, paint)
-        paint.color = Palette.ink
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 1.15f
-        canvas.drawRoundRect(-26f, -26f, 26f, 26f, 3f, 3f, paint)
-        paint.style = Paint.Style.FILL
-        paint.color = if (face == null || face == 1 || face == 4) Palette.red else Palette.ink
-        if (face == null) {
-            canvas.drawCircle(0f, 0f, 4f, paint)
-            return
-        }
-        if (face % 2 == 1) canvas.drawCircle(0f, 0f, if (face == 1) 5.3f else 3.55f, paint)
-        if (face >= 2) {
-            canvas.drawCircle(-12f, -12f, 3.55f, paint)
-            canvas.drawCircle(12f, 12f, 3.55f, paint)
-        }
-        if (face >= 4) {
-            canvas.drawCircle(12f, -12f, 3.55f, paint)
-            canvas.drawCircle(-12f, 12f, 3.55f, paint)
-        }
-        if (face == 6) {
-            canvas.drawCircle(-12f, 0f, 3.55f, paint)
-            canvas.drawCircle(12f, 0f, 3.55f, paint)
-        }
+internal fun drawTableDie(canvas: Canvas, paint: Paint, face: Int?) {
+    paint.color = 0x70000000
+    canvas.drawRoundRect(-27f, -24f, 29f, 31f, 5f, 5f, paint)
+    paint.color = 0xffc4b69f.toInt()
+    canvas.drawRoundRect(-26f, -22f, 27f, 29f, 5f, 5f, paint)
+    paint.color = Palette.card
+    canvas.drawRoundRect(-26f, -26f, 26f, 26f, 3f, 3f, paint)
+    paint.color = Palette.ink
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = 1.15f
+    canvas.drawRoundRect(-26f, -26f, 26f, 26f, 3f, 3f, paint)
+    paint.style = Paint.Style.FILL
+    paint.color = if (face == null || face == 1 || face == 4) Palette.red else Palette.ink
+    if (face == null) {
+        canvas.drawCircle(0f, 0f, 4f, paint)
+        return
+    }
+    if (face % 2 == 1) canvas.drawCircle(0f, 0f, if (face == 1) 5.3f else 3.55f, paint)
+    if (face >= 2) {
+        canvas.drawCircle(-12f, -12f, 3.55f, paint)
+        canvas.drawCircle(12f, 12f, 3.55f, paint)
+    }
+    if (face >= 4) {
+        canvas.drawCircle(12f, -12f, 3.55f, paint)
+        canvas.drawCircle(-12f, 12f, 3.55f, paint)
+    }
+    if (face == 6) {
+        canvas.drawCircle(-12f, 0f, 3.55f, paint)
+        canvas.drawCircle(12f, 0f, 3.55f, paint)
     }
 }
