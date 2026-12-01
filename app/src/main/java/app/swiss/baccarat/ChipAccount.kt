@@ -27,6 +27,7 @@ internal data class ChipSnapshot(
     val balance: Long,
     val redeemed: Map<String, Long> = emptyMap(),
     val lottery: LotteryLedger = LotteryLedger(),
+    val scratch: List<ScratchTicket> = emptyList(),
 ) {
     fun owned(reward: Reward): Long = redeemed[reward.id] ?: 0L
 }
@@ -113,6 +114,37 @@ internal object ChipAccount {
         if (balance > MAX_BALANCE) return LotterySnapshot(before, saved = false)
         val after = before.copy(balance = balance, lottery = change.ledger)
         return if (writeAccount(app, after)) LotterySnapshot(after) else LotterySnapshot(before, saved = false)
+    }
+
+    @Synchronized
+    fun buyScratch(context: Context, id: String): ScratchChange {
+        require(id.isNotEmpty() && id.length <= 64)
+        val app = context.applicationContext
+        val before = readAccount(app)
+        before.scratch.firstOrNull { it.id == id }?.let { return ScratchChange(ScratchStatus.OK, it) }
+        if (active?.context === app) return ScratchChange(ScratchStatus.TABLE_ACTIVE)
+        if (LoungeStore.remainingMillis(app) > 0) return ScratchChange(ScratchStatus.RESTING)
+        before.scratch.firstOrNull { !it.complete }?.let { return ScratchChange(ScratchStatus.OPEN_TICKET, it) }
+        if (before.balance < ScratchRules.PRICE) return ScratchChange(ScratchStatus.INSUFFICIENT)
+        val ticket = ScratchRules.newTicket(id, System.currentTimeMillis())
+        val after = before.copy(balance = before.balance - ScratchRules.PRICE, scratch = listOf(ticket) + before.scratch)
+        return if (writeAccount(app, after)) ScratchChange(ScratchStatus.OK, ticket) else ScratchChange(ScratchStatus.SAVE_FAILED)
+    }
+
+    @Synchronized
+    fun revealScratch(context: Context, id: String, cells: Int): ScratchChange {
+        require(cells in 1..ScratchRules.ALL)
+        val app = context.applicationContext
+        val before = readAccount(app)
+        val ticket = before.scratch.firstOrNull { it.id == id } ?: return ScratchChange(ScratchStatus.SAVE_FAILED)
+        val revealed = ticket.revealed or cells
+        if (ticket.revealed == revealed) return ScratchChange(ScratchStatus.OK, ticket)
+        if (active?.context === app) return ScratchChange(ScratchStatus.TABLE_ACTIVE)
+        val next = ticket.copy(revealed = revealed)
+        val balance = before.balance + next.payout
+        if (balance > MAX_BALANCE) return ScratchChange(ScratchStatus.SAVE_FAILED)
+        val after = before.copy(balance = balance, scratch = before.scratch.map { if (it.id == id) next else it })
+        return if (writeAccount(app, after)) ScratchChange(ScratchStatus.OK, next) else ScratchChange(ScratchStatus.SAVE_FAILED)
     }
 
     @Synchronized
@@ -209,7 +241,7 @@ internal object ChipAccount {
                 if (quantity <= 0 || put(id, quantity) != null) throw IOException("Invalid reward quantity")
             }
         }
-        ChipSnapshot(balance, redeemed, input.readLotteryLedger())
+        ChipSnapshot(balance, redeemed, input.readLotteryLedger(), input.readScratchTickets())
     }
 
     private fun writeAccount(context: Context, account: ChipSnapshot): Boolean {
@@ -228,6 +260,7 @@ internal object ChipAccount {
                 output.writeLong(quantity)
             }
             output.writeLotteryLedger(account.lottery)
+            output.writeScratchTickets(account.scratch)
             file.finishWrite(stream)
             readSnapshot(file) == account
         } catch (_: IOException) {

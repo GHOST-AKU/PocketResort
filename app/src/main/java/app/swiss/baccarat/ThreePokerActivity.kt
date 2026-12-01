@@ -8,6 +8,7 @@ import app.swiss.baccarat.table.Palette
 internal class ThreePokerActivity : PocketTableActivity<ThreePokerState>() {
     override val titleText = "三张扑克"
     override val englishTitle = "THREE-CARD POKER"
+    override val detailTitle = "结算与赔率"
     override val rulesText = "底注对庄家。看牌后可等额跟注，或弃牌并输掉底注和已押的对子副注。" +
         "庄家至少 Q 高才参加比较，未达资格时底注赢，跟注返本。只下副注会直接按玩家牌型结算。" +
         "三张牌的顺子大于同花，A–2–3 是最小顺子。"
@@ -37,15 +38,25 @@ internal class ThreePokerActivity : PocketTableActivity<ThreePokerState>() {
         put(pokerSection("玩家", hand?.playerScore?.kind?.title.orEmpty(), pokerCards(hand?.player ?: List(3) { null }, cardHeight)))
         if (result != null) put(resultRow(result.title, result.net))
         if (hand == null) {
-            put(tableNote("点下注区增加筹码。下底注时会预留等额跟注筹码。"))
+            put(tableMetrics("底注" to amount(game.ante), "对子副注" to amount(game.pairPlus),
+                "跟注预留" to amount(game.ante)))
             put(row().apply {
                 pad(8, 4)
                 flex(button("底注 ${amount(game.ante)}", null, action = { place(false) }))
                 gap(6)
                 flex(button("对子副注 ${amount(game.pairPlus)}", null, action = { place(true) }))
             }, MATCH, 48)
+            put(tableNote("选择筹码，再点底注或对子副注。"))
         } else if (result == null) {
-            put(infoRow("底注 · 对子副注", "${amount(game.ante)} · ${amount(game.pairPlus)}"))
+            put(tableMetrics("跟注金额" to amount(game.ante), "对子副注" to amount(game.pairPlus)))
+            val score = hand.playerScore
+            val meetsThreshold = score.kind != ThreeCardKind.HIGH_CARD || compareRanks(score.ranks, listOf(12, 6, 4)) >= 0
+            put(tableNote("底注参考 · ${if (meetsThreshold) "可以跟注" else "可考虑弃牌"}。Q–6–4 或更强是常见跟注门槛。"))
+            if (game.pairPlus > 0) {
+                val multiplier = score.kind.pairPlusProfit
+                put(infoRow("跟注后对子副注净额", if (multiplier > 0) signedAmount(game.pairPlus * multiplier)
+                    else signedAmount(-game.pairPlus)))
+            }
         }
     }
 
@@ -57,6 +68,7 @@ internal class ThreePokerActivity : PocketTableActivity<ThreePokerState>() {
             put(resultRow("跟注", result.playNet))
             put(resultRow("对子副注", result.pairNet))
             put(resultRow("底注奖励", result.bonus))
+            put(resultRow("合计", result.net))
             rule(Palette.ink)
         }
         put(tableTitle("返还表", "净赔率"))
@@ -68,12 +80,14 @@ internal class ThreePokerActivity : PocketTableActivity<ThreePokerState>() {
     }
 
     override fun UiKit.actions(): View = when {
-        game.inPlay -> gameFooter(null,
+        game.inPlay -> tableFooter(null,
             GameAction("弃牌", { apply(game.fold(), showTop = true) }),
             GameAction("跟注 · ${amount(game.ante)}", if (game.canPlay) ({ apply(game.play(), showTop = true) }) else null, main = true),
         )
-        game.result != null -> gameFooter(null, GameAction("下一局", { apply(game.next(), showTop = true) }, main = true))
-        else -> gameFooter(
+        game.result != null -> tableFooter(null,
+            GameAction("沿用注单", ({ apply(game.reuseBets(), showTop = true); Unit }).takeIf { game.reuseBets() != null }),
+            GameAction("下一局", { apply(game.next(), showTop = true) }, main = true))
+        else -> tableFooter(
             wagerButtons(chip, game.available, true) { chip = it; refresh() },
             GameAction("清空", if (game.canDeal) ({ apply(game.clearBets()) }) else null),
             GameAction("发牌", if (game.canDeal) ({ apply(game.deal(), showTop = true) }) else null, main = true),

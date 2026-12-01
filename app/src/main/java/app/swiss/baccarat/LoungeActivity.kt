@@ -80,24 +80,42 @@ internal class LoungeActivity : ResortActivity() {
     private fun UiKit.menu() = column().apply {
         setBackgroundColor(Palette.paper)
         pad(metrics.gutter, 10)
-        for ((index, item) in LoungeMenu.entries.withIndex()) {
-            if (index != 0) gap(7)
+        put(tableTitle("酒廊酒单", "座位与牌局均保留"))
+        val columns = if (metrics.wide || metrics.width >= 360) 2 else 1
+        LoungeMenu.entries.chunked(columns).forEach { items ->
+            gap(7)
             put(row().apply {
-                setBackgroundColor(Palette.card)
-                pad(9, 7)
-                put(DrinkGlass(context, item.recipe), 57, 59)
-                gap(9)
-                flex(column().apply {
-                    put(text(item.title, 16f, bold = true, lines = 2))
-                    gap(3)
-                    put(text(item.description, 11f, Palette.muted, lines = 2))
-                }, WRAP)
-                gap(6)
-                put(button("点单", null, small = true, action = { order(item) }).apply {
-                    contentDescription = "点单 ${item.title}"
-                }, 64, 43)
-            })
+                gravity = Gravity.TOP
+                items.forEachIndexed { index, item ->
+                    if (index > 0) gap(7)
+                    flex(menuCard(item), WRAP)
+                }
+            }, MATCH, WRAP)
         }
+    }
+
+    private fun UiKit.menuCard(item: LoungeMenu) = column().apply {
+        setBackgroundColor(Palette.card)
+        put(DrinkGlass(context, item.recipe).apply {
+            setBackgroundColor(Palette.panel)
+        }, MATCH, if (metrics.short) 74 else 108)
+        rule(Palette.line)
+        put(column().apply {
+            pad(8, 8)
+            put(text(item.title, 16f, bold = true, lines = 2))
+            gap(3)
+            put(text(item.description, 11f, Palette.muted, lines = 2))
+            gap(7)
+            put(button("点单", null, small = true, action = { order(item) }).apply {
+                contentDescription = "点单 ${item.title}"
+            }, MATCH, 43)
+        })
+    }
+
+    private fun UiKit.recipeSummary() = column().apply {
+        put(tableMetrics("杯型" to recipe.cup.title, "基底" to recipe.base.title))
+        rule(Palette.line)
+        put(tableMetrics("风味" to recipe.flavor.title, "特效" to recipe.effect.title))
     }
 
     private fun UiKit.mixer() = column().apply {
@@ -120,9 +138,7 @@ internal class LoungeActivity : ResortActivity() {
         setBackgroundColor(Palette.panel)
         put(tableTitle("预览", recipe.cup.title))
         put(DrinkGlass(context, recipe), MATCH, if (metrics.short) 116 else 162)
-        put(infoRow("风味", recipe.flavor.title))
-        rule(Palette.line)
-        put(infoRow("特效", recipe.effect.title))
+        put(recipeSummary())
     }
 
     private fun UiKit.mixerControls() = column().apply {

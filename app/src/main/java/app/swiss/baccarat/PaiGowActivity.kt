@@ -1,14 +1,16 @@
 package app.swiss.baccarat
 
 import android.view.View
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import app.swiss.baccarat.table.Palette
 
 internal class PaiGowActivity : PocketTableActivity<PaiGowState>() {
     override val titleText = "牌九扑克"
     override val englishTitle = "PAI GOW POKER"
+    override val detailTitle = "分牌与比牌"
     override val rulesText = "本桌使用 52 张牌，七张手牌分为五张大手和两张小手。小手只比较对子或高牌，大手必须至少与小手一样强。" +
         "和庄家逐手比较，同点数归庄。两手赢按 0.95:1 净赔，一胜一负返本，两手输扣底注。" +
-        "A–2–3–4–5 是最小顺子。建议分牌先选最强合法小手，再比较大手。"
+        "A–2–3–4–5 是最小顺子。分牌建议可以优先保小手或优先保大手。"
     override fun initial(balance: Long) = PaiGowState(balance)
     override fun available(state: PaiGowState) = state.available
 
@@ -29,7 +31,12 @@ internal class PaiGowActivity : PocketTableActivity<PaiGowState>() {
                 !split.legal -> "大手弱于小手，请调整分牌。"
                 else -> "大手 ${split.highScore.title} · 小手 ${split.lowScore.title}"
             }
-            put(tableNote(instruction))
+            if (split == null) put(tableNote(instruction))
+            else {
+                put(tableMetrics("大手" to split.highScore.title, "小手" to split.lowScore.title))
+                put(infoRow("分牌校验", if (split.legal) "可确认" else "大手弱于小手",
+                    if (split.legal) Palette.green else Palette.red))
+            }
         } else {
             put(pokerSection("你的大手", result.player.highScore.title, pokerCards(result.player.high, height)))
             put(pokerSection("你的小手", result.player.lowScore.title, pokerCards(result.player.low, height)))
@@ -41,10 +48,13 @@ internal class PaiGowActivity : PocketTableActivity<PaiGowState>() {
         val result = game.result
         if (result == null) {
             put(tableTitle("分牌", "5 + 2"))
-            put(infoRow("大手", game.split?.highScore?.title ?: "等待分牌"))
-            put(infoRow("小手", game.split?.lowScore?.title ?: "等待分牌"))
+            val split = game.split
+            if (split != null) {
+                put(pokerSection("大手", split.highScore.title, pokerCards(split.high, 53)))
+                put(pokerSection("小手", split.lowScore.title, pokerCards(split.low, 53)))
+            } else put(tableNote("选两张组成小手后，这里会同时展示两手。"))
             rule(Palette.line)
-            put(tableNote("选中的两张有红框。可点「建议分牌」查看一种合规组合，再调整或确认。"))
+            if (game.inPlay) put(textButton("比较分牌方案", ::showSuggestions), MATCH, 45)
         } else {
             val height = if (metrics.short) 49 else 65
             put(pokerSection("庄家大手", result.dealer.highScore.title, pokerCards(result.dealer.high, height)))
@@ -58,14 +68,29 @@ internal class PaiGowActivity : PocketTableActivity<PaiGowState>() {
     }
 
     override fun UiKit.actions(): View = if (game.inPlay) {
-        gameFooter(null,
-            GameAction("建议分牌", { apply(game.suggest()) }),
+        tableFooter(null,
+            GameAction("建议分牌", ::showSuggestions),
             GameAction("确认分牌", if (game.split?.legal == true) ({ apply(game.settle(), showTop = true) }) else null, main = true),
         )
     } else {
-        gameFooter(wagerButtons(game.wager, game.balance, true) { apply(game.setWager(it)) },
+        tableFooter(wagerButtons(game.wager, game.balance, true) { apply(game.setWager(it)) },
             GameAction("发牌 · ${amount(game.wager)}", if (game.canDeal) ({ apply(game.deal(), showTop = true) }) else null, main = true),
         )
+    }
+
+    private fun showSuggestions() {
+        val low = game.suggest() ?: return
+        val high = game.suggest(favorHigh = true) ?: return
+        val options = if (low.selected == high.selected) listOf("两手兼顾" to low)
+            else listOf("优先小手" to low, "优先大手" to high)
+        val names = options.map { (title, state) ->
+            val split = checkNotNull(state.split)
+            val cards = split.low.joinToString(" ") { it.symbol + it.label }
+            "$title · 小手 $cards\n大手 ${split.highScore.title} · 小手 ${split.lowScore.title}"
+        }
+        MaterialAlertDialogBuilder(this).setTitle("分牌方案")
+            .setItems(names.toTypedArray()) { _, index -> apply(options[index].second, showTop = true) }
+            .setNegativeButton("取消", null).show()
     }
 
     private fun comparison(order: Int) = when {

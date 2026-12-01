@@ -12,6 +12,7 @@ import android.view.View
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
+import app.swiss.baccarat.table.Palette as TablePalette
 import androidx.appcompat.app.AlertDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -28,6 +29,10 @@ internal class LotteryActivity : ResortActivity() {
     private var remainingLabel: TextView? = null
     private var saleButton: MaterialButton? = null
     private var entry: EditText? = null
+    private var selectedScratch: String? = null
+    private var scratchBoard: ScratchBoard? = null
+    private var scratchProgress: TextView? = null
+    private var scratchBuyButton: MaterialButton? = null
     private var confirmation: AlertDialog? = null
     private var watchedDrawPending: Long? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -41,6 +46,7 @@ internal class LotteryActivity : ResortActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         page = savedInstanceState?.getInt("lottery_page")?.coerceIn(TABS.indices) ?: 0
         number = savedInstanceState?.getString("lottery_number").orEmpty()
+        selectedScratch = savedInstanceState?.getString("scratch_ticket")
         countLimit = savedInstanceState?.getInt("lottery_count", 24)?.coerceAtLeast(24) ?: 24
         reconcile()
         super.onCreate(savedInstanceState)
@@ -68,6 +74,7 @@ internal class LotteryActivity : ResortActivity() {
         outState.putInt("lottery_page", page)
         outState.putInt("lottery_count", countLimit)
         outState.putString("lottery_number", number)
+        outState.putString("scratch_ticket", selectedScratch)
         super.onSaveInstanceState(outState)
     }
 
@@ -103,17 +110,26 @@ internal class LotteryActivity : ResortActivity() {
         }
         remainingLabel?.text = timerText(now)
         saleButton?.isEnabled = canBuy()
+        scratchBuyButton?.isEnabled = canBuyScratch()
     }
 
     override fun createScreen(): View = with(ui) {
         remainingLabel = null
         saleButton = null
         entry = null
-        val panel = if (page == 0) sellingPage() else ticketsPage()
+        scratchBuyButton = null
+        scratchBoard = null
+        scratchProgress = null
+        val panel = when (page) {
+            SCRATCH -> scratchPage()
+            RECEIPTS -> ticketsPage()
+            else -> sellingPage()
+        }
         column().apply {
             put(header("彩票柜台", "LOTTERY", ::showHelp), MATCH, if (metrics.short) 53 else 64)
             rule(Palette.ink)
-            put(tableMetadata("三位直选 · 北京时间", "可用筹码", amount(snapshot.account.balance)), MATCH, 33)
+            val caption = if (page == SCRATCH) "九格刮票" else if (page == RECEIPTS) "票根与返还" else "三位直选 · 北京时间"
+            put(tableMetadata(caption, "可用筹码", amount(snapshot.account.balance)), MATCH, 33)
             rule(Palette.ink)
             flex(tableSidebar(TABS, page, 42, { next -> page = next; refresh() }, bodyScroll(panel)))
         }
@@ -199,8 +215,35 @@ internal class LotteryActivity : ResortActivity() {
 
     private fun UiKit.ticketsPage() = column().apply {
         pad(metrics.gutter, 9)
+        val instant = snapshot.account.scratch
+        put(tableTitle("即开票票根", "${instant.size} 张"))
+        if (instant.isEmpty()) put(tableNote("刮票进度和结算结果会保存在这里。"))
+        for (ticket in instant.take(countLimit)) {
+            val detail = when {
+                !ticket.complete -> "已刮 ${ticket.revealedCount}/9 · 继续刮票"
+                ticket.payout > 0 -> "命中 ${ticket.matches} 格 · 返还 ${amount(ticket.payout)}"
+                else -> "命中 ${ticket.matches} 格 · 未中奖"
+            }
+            put(row().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                pad(9, 7)
+                put(text(ticket.target.face, 22f, TablePalette.red, gravity = Gravity.CENTER), 38, 37)
+                flex(column().apply {
+                    put(text("九格刮票 · ${LotteryRules.date(ticket.purchasedAt)}", 14f, bold = true))
+                    put(text(detail, 12f, Palette.muted, lines = 2))
+                }, WRAP)
+                put(icon(Glyph.NEXT, size = 17), 25, 32)
+                press({
+                    selectedScratch = ticket.id
+                    page = SCRATCH
+                    refresh()
+                }, "九格刮票，$detail", fill = Palette.card)
+            })
+            rule(Palette.line)
+        }
+        gap(12)
         val ledger = snapshot.account.lottery
-        put(tableTitle("我的彩票", "${ledger.tickets.size} 张"))
+        put(tableTitle("定期开奖票根", "${ledger.tickets.size} 张"))
         if (ledger.tickets.isEmpty()) put(tableNote("购票后会在这里保存票根和开奖号码。"))
         for (ticket in ledger.tickets.take(countLimit)) {
             put(row().apply {
@@ -219,10 +262,126 @@ internal class LotteryActivity : ResortActivity() {
             })
             rule(Palette.line)
         }
-        if (countLimit < ledger.tickets.size) put(textButton("显示更多") {
+        if (countLimit < maxOf(ledger.tickets.size, instant.size)) put(textButton("显示更多") {
             countLimit += 24
             refresh()
         }, MATCH, 45)
+    }
+
+    private fun UiKit.scratchPage() = column().apply {
+        pad(metrics.gutter, 9)
+        val tickets = snapshot.account.scratch
+        val pending = tickets.firstOrNull { !it.complete }
+        val ticket = tickets.firstOrNull { it.id == selectedScratch } ?: pending
+        if (metrics.wide) put(row().apply {
+            gravity = Gravity.TOP
+            flex(scratchTicket(ticket, pending), WRAP, 1.3f)
+            gap(12)
+            flex(scratchPayouts(), WRAP)
+        }) else {
+            put(scratchTicket(ticket, pending))
+            gap(10)
+            put(scratchPayouts())
+        }
+    }
+
+    private fun UiKit.scratchTicket(ticket: ScratchTicket?, pending: ScratchTicket?) = column().apply {
+        setBackgroundColor(Palette.card)
+        put(tableTitle("九格刮票", ticket?.id?.take(8)?.uppercase() ?: "每张 10 筹码"))
+        put(column().apply {
+            pad(9, 8)
+            val target = ticket?.target
+            put(row().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                if (target != null) {
+                    put(text(target.face, 27f, TablePalette.red, gravity = Gravity.CENTER), 38, MATCH)
+                    gap(7)
+                }
+                flex(text(if (target != null) "目标符号 · ${target.title}" else "命中至少三个目标符号即可得奖",
+                    15f, bold = true, lines = 2), WRAP)
+            }, MATCH, 40)
+            gap(4)
+            put(ScratchBoard(context, ticket) { cells ->
+                if (ticket != null) revealScratch(ticket.id, cells)
+            }.also { scratchBoard = it })
+            put(text(ticket?.let(::scratchStatus) ?: "购票后显示这张票的目标符号", 13f, bold = true, lines = 2).apply {
+                pad(1, 8)
+                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+                scratchProgress = this
+            })
+            if (ticket?.complete == true) put(resultRow("本票净额", ticket.payout - ScratchRules.PRICE))
+            val continuePending = pending != null && pending.id != ticket?.id
+            val scratchAction = when {
+                ticket != null && !ticket.complete -> button("全部刮开", null, prominent = true,
+                    action = { revealScratch(ticket.id, ScratchRules.ALL) })
+                continuePending -> button("继续未刮完的票", null, prominent = true,
+                    action = { selectedScratch = pending?.id; refresh() })
+                else -> button("购票 · 10 筹码", null, prominent = true, action = ::buyScratch).apply {
+                    isEnabled = canBuyScratch()
+                    scratchBuyButton = this
+                }
+            }
+            put(scratchAction, MATCH, 47)
+            if (ticket != null && !ticket.complete) put(tableNote("在票面滑动或点按格子。"))
+            else if (!continuePending && snapshot.account.balance < ScratchRules.PRICE) put(tableNote("可用筹码不足 10。"))
+        })
+    }
+
+    private fun UiKit.scratchPayouts() = column().apply {
+        setBackgroundColor(Palette.card)
+        put(tableTitle("即开票奖级", "返还含票价"))
+        put(tableNote("每格独立出现五种符号之一。九格都刮开后，按目标符号的个数自动结算。"))
+        for (matches in 3..7) {
+            rule(Palette.line)
+            put(infoRow(if (matches == 7) "7–9 格命中" else "$matches 格命中",
+                "${count(ScratchRules.prizes[matches])} 筹码"))
+        }
+    }
+
+    private fun canBuyScratch() = snapshot.account.balance >= ScratchRules.PRICE &&
+        LoungeStore.remainingMillis(this) == 0L
+
+    private fun buyScratch() {
+        if (!canBuyScratch()) return
+        val change = ChipAccount.buyScratch(this, UUID.randomUUID().toString())
+        if (change.ticket != null) selectedScratch = change.ticket.id else showScratchError(change.status)
+        reconcile()
+        refresh()
+    }
+
+    private fun revealScratch(id: String, cells: Int) {
+        val change = ChipAccount.revealScratch(this, id, cells)
+        val ticket = change.ticket
+        if (ticket == null) {
+            val mask = snapshot.account.scratch.firstOrNull { it.id == id }?.revealed ?: 0
+            scratchBoard?.update(mask)
+            showScratchError(change.status)
+            return
+        }
+        reconcile()
+        if (ticket.complete) {
+            refresh()
+            root.announceForAccessibility(scratchStatus(ticket))
+        } else {
+            scratchBoard?.update(ticket.revealed)
+            scratchProgress?.text = scratchStatus(ticket)
+        }
+    }
+
+    private fun scratchStatus(ticket: ScratchTicket) = when {
+        !ticket.complete -> "已刮 ${ticket.revealedCount}/9 · 命中 ${ticket.matches} 格"
+        ticket.payout > 0 -> "命中 ${ticket.matches} 格 · 已返还 ${amount(ticket.payout)} 筹码"
+        else -> "命中 ${ticket.matches} 格 · 未中奖"
+    }
+
+    private fun showScratchError(status: ScratchStatus) {
+        val message = when (status) {
+            ScratchStatus.INSUFFICIENT -> "可用筹码不足。"
+            ScratchStatus.TABLE_ACTIVE -> "请先离开牌桌。"
+            ScratchStatus.RESTING -> "游戏正在休息。"
+            else -> "即开票未保存，请重试。"
+        }
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
     private fun canBuy() = windowState.phase == LotteryPhase.SELLING &&
@@ -259,7 +418,7 @@ internal class LotteryActivity : ResortActivity() {
                 reconcile()
                 val ticket = result.ticket
                 if (ticket != null) {
-                    page = 1
+                    page = RECEIPTS
                     number = ""
                     refresh()
                     showReceipt(ticket, true)
@@ -293,12 +452,22 @@ internal class LotteryActivity : ResortActivity() {
     }
 
     private fun showHelp() {
+        val message = if (page == SCRATCH) {
+            "每张 10 筹码。购票时即确定九格的符号。滑动或点按可刮开格子，也可以一次揭晓。九格全部揭开后，命中至少三个目标符号即自动返还。"
+        } else if (page == RECEIPTS) {
+            "这里保留定期开奖和即开票的票根。点即开票可查看完整票面，或继续刮开剩余格子。"
+        } else {
+            "每注 10 筹码。每天北京时间 19:59 停售，20:00 开奖。三个数字及顺序全中返还 9,000 筹码。关闭应用后，下次打开会补开奖和发奖。"
+        }
         MaterialAlertDialogBuilder(this).setTitle("彩票规则")
-            .setMessage("每注 10 筹码。每天北京时间 19:59 停售，20:00 开奖。三个数字及顺序全中返还 9,000 筹码。关闭应用后，下次打开会补开奖和发奖。")
+            .setMessage(message)
             .setPositiveButton("关闭", null).show()
     }
 
     private companion object {
-        val TABS = listOf(TableTab("本期售票", Glyph.CARDS), TableTab("我的彩票", Glyph.LIST))
+        const val SCRATCH = 1
+        const val RECEIPTS = 2
+        val TABS = listOf(TableTab("定期开奖", Glyph.CARDS), TableTab("即开票", Glyph.CARDS),
+            TableTab("我的彩票", Glyph.LIST))
     }
 }

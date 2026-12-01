@@ -11,50 +11,81 @@ import app.swiss.baccarat.table.Palette
 internal class CrapsActivity : PocketTableActivity<CrapsState>() {
     override val titleText = "美式掷骰"
     override val englishTitle = "CRAPS"
+    override val detailTitle = "骰路与赔率"
     override val rulesText = "正线开盘 7、11 赢，2、3、12 输。反线开盘 2、3 赢，7、11 输，12 返本。" +
         "开盘掷出 4、5、6、8、9、10 建立目标点。之后目标点先出现则正线赢，7 先出现则反线赢。" +
-        "其他点数继续掷，赢时净赔 1:1。"
+        "其他点数继续掷，线注赢时净赔 1:1。建立目标点后可追加或取回赔率注，目标点或 7 出现时与线注一起结算。"
     private var tray: CrapsDiceView? = null
 
     override fun initial(balance: Long) = CrapsState(balance)
-    override fun available(state: CrapsState) = state.balance - if (state.inPlay) state.wager else 0
+    override fun available(state: CrapsState) = state.available
 
     override fun UiKit.playArea() = column().apply {
         setBackgroundColor(Palette.panel)
         put(tableTitle("双骰托盘", if (game.inPlay) "POINT ON" else "COME OUT"))
         val dice = game.rolls.lastOrNull()
         put(CrapsDiceView(context, dice).also { tray = it }, MATCH, if (metrics.short) 100 else 128)
-        if (dice != null) put(infoRow("${dice.first} + ${dice.second}", "${dice.total} 点"))
+        put(tableMetrics("目标点" to (game.point?.toString() ?: "未建立"),
+            "双骰合计" to (dice?.let { "${it.total} 点" } ?: "—"), "线注" to amount(game.wager)))
         rule(Palette.line)
-        put(infoRow("目标点", game.point?.toString() ?: "尚未建立"))
         val result = game.result
         if (result != null) put(resultRow("${result.line.title} · ${result.outcome.title}", result.net))
         else put(tableNote(if (game.inPlay) "继续掷骰，直到出现 ${game.point} 或 7。" else "选线和筹码，然后开盘。"))
-        put(row().apply {
+        if (!game.inPlay) put(row().apply {
             pad(8, 5)
             for ((index, line) in CrapsLine.entries.withIndex()) {
                 if (index > 0) gap(6)
                 flex(button(line.title, null, prominent = line == game.line,
-                    action = if (game.inPlay) null else ({ apply(game.choose(line)) })).apply {
+                    action = { apply(game.choose(line)) }).apply {
                     contentDescription = "${line.title}，${line.english}"
                     isSelected = line == game.line
                 })
             }
         }, MATCH, 48)
+        game.oddsRate?.let { rate ->
+            put(tableTitle("赔率注", "净赔 ${rate.label}"))
+            put(tableMetrics("已下注" to amount(game.odds), "上限" to amount(game.maxOdds)))
+            put(row().apply {
+                pad(8, 3)
+                flex(button("取回", null, action = { apply(game.setOdds(0)); Unit }.takeIf { game.odds > 0 }))
+                gap(5)
+                flex(button("+${amount(rate.unit)}", null,
+                    action = { apply(game.setOdds(game.odds + rate.unit)); Unit }.takeIf { game.odds + rate.unit <= game.maxOdds }))
+                gap(5)
+                flex(button("押满", null, action = { apply(game.setOdds(game.maxOdds)); Unit }.takeIf { game.odds < game.maxOdds }))
+            }, MATCH, 46)
+        }
     }
 
     override fun UiKit.sideArea() = column().apply {
         put(tableTitle("投掷记录", game.line.english))
         if (game.rolls.isEmpty()) put(tableNote("开盘后显示本轮的点数。"))
-        else put(tableNote(game.rolls.map { it.total }.joinToString("  ·  "), 15f))
+        else put(column().apply {
+            pad(8, 8)
+            put(numberGrid(game.rolls.takeLast(16).mapIndexed { i, roll ->
+                text(roll.total.toString(), 14f, bold = true, gravity = android.view.Gravity.CENTER).apply {
+                    val latest = i == minOf(game.rolls.size, 16) - 1
+                    setBackgroundColor(if (latest) Palette.red else Palette.card)
+                    if (latest) setTextColor(Palette.card)
+                    contentDescription = "${roll.first} 加 ${roll.second}，${roll.total} 点"
+                }
+            }, 8, 31))
+        })
+        game.result?.takeIf { it.odds > 0 }?.let {
+            put(resultRow("线注净额", it.net - it.oddsNet))
+            put(resultRow("赔率注净额", it.oddsNet))
+        }
         rule(Palette.line)
         put(infoRow("正线", "先中目标点"))
         put(infoRow("反线", "先掷出 7"))
-        put(infoRow("返还", "净赔 1:1"))
+        put(infoRow("线注", "净赔 1:1"))
+        put(infoRow("目标点", "4/10 · 5/9 · 6/8"))
+        put(infoRow("正线赔率注", "2:1 · 3:2 · 6:5"))
+        put(infoRow("反线赔率注", "1:2 · 2:3 · 5:6"))
     }
 
-    override fun UiKit.actions() = gameFooter(
-        wagerButtons(game.wager, game.balance, !game.inPlay) { apply(game.setWager(it)) },
+    override fun UiKit.actions() = tableFooter(
+        if (game.inPlay) null else wagerButtons(game.wager, game.balance, true) { apply(game.setWager(it)) },
         GameAction(if (game.inPlay) "继续掷骰" else "开盘 · ${amount(game.wager)}",
             if (game.canRoll) ::roll else null, main = true),
     )

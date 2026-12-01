@@ -57,6 +57,9 @@ internal data class ThreePokerState(
 
     fun next(): ThreePokerState? = if (result != null) copy(ante = 0, pairPlus = 0, hand = null, result = null) else null
 
+    fun reuseBets(): ThreePokerState? =
+        if (result != null && ante * 2 + pairPlus <= balance) copy(hand = null, result = null) else null
+
     private fun settle(): ThreePokerState {
         val active = checkNotNull(hand)
         val player = active.playerScore
@@ -107,15 +110,21 @@ internal object PaiGow {
         return PaiSplit(selected, cards.filterIndexed { index, _ -> index !in selected }, selected.sorted().map(cards::get))
     }
 
-    fun recommend(cards: List<Card>): PaiSplit {
+    fun recommend(cards: List<Card>, favorHigh: Boolean = false): PaiSplit {
         require(cards.size == 7 && cards.toSet().size == 7)
         var best: PaiSplit? = null
         for (first in cards.indices) for (second in first + 1 until cards.size) {
             val choice = checkNotNull(split(cards, setOf(first, second)))
             if (!choice.legal) continue
-            if (best == null || choice.lowScore > best.lowScore ||
-                (choice.lowScore == best.lowScore && choice.highScore > best.highScore)
-            ) best = choice
+            val current = best
+            if (current == null) {
+                best = choice
+            } else {
+                val low = choice.lowScore.compareTo(current.lowScore)
+                val high = choice.highScore.compareTo(current.highScore)
+                val order = if (favorHigh) high.takeIf { it != 0 } ?: low else low.takeIf { it != 0 } ?: high
+                if (order > 0) best = choice
+            }
         }
         return checkNotNull(best)
     }
@@ -167,8 +176,8 @@ internal data class PaiGowState(
         else -> null
     }
 
-    fun suggest(): PaiGowState? =
-        if (inPlay) copy(selected = PaiGow.recommend(checkNotNull(hand).player).lowIndices) else null
+    fun suggest(favorHigh: Boolean = false): PaiGowState? =
+        if (inPlay) copy(selected = PaiGow.recommend(checkNotNull(hand).player, favorHigh).lowIndices) else null
 
     fun settle(): PaiGowState? {
         if (!inPlay) return null

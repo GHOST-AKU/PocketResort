@@ -13,6 +13,12 @@ internal enum class HoldemMove(val title: String) {
     CHECK("过牌"), CALL("跟注"), BET("下注"), RAISE("加注"), ALL_IN("全下"), FOLD("弃牌"),
 }
 
+internal enum class HoldemStyle(val title: String) {
+    TIGHT("谨慎"), BALANCED("均衡"), AGGRESSIVE("主动"),
+}
+
+internal data class HoldemAction(val street: HoldemStreet, val seat: HoldemSeat, val move: HoldemMove, val amount: Long)
+
 internal data class HoldemStakes(val player: Long = 0, val bot: Long = 0) {
     val sum get() = player + bot
     val maximum get() = maxOf(player, bot)
@@ -56,7 +62,7 @@ internal data class HoldemHand(
     val streetInvested: HoldemStakes = invested,
     val actions: Set<HoldemSeat> = emptySet(),
     val bets: Int = 1,
-    val lastAction: String = "",
+    val log: List<HoldemAction> = emptyList(),
     val result: HoldemResult? = null,
 ) {
     val board get() = fullBoard.take(if (result?.playerBest != null) 5 else street.cards)
@@ -90,15 +96,16 @@ internal data class HoldemHand(
 
     fun act(move: HoldemMove): HoldemHand? {
         if (move !in legal) return null
+        val amount = amount(move)
+        val history = log + HoldemAction(street, turn, move, amount)
         if (move == HoldemMove.FOLD) {
             val matched = minOf(invested.player, invested.bot)
             val won = turn.other
-            return copy(lastAction = "${turn.title}弃牌", result = HoldemResult(
+            return copy(log = history, result = HoldemResult(
                 won, if (won == HoldemSeat.PLAYER) matched else -matched, folded = turn,
             ))
         }
 
-        val amount = amount(move)
         val nextStakes = streetInvested.add(turn, amount)
         val nextTotal = invested.add(turn, amount)
         val raised = nextStakes.maximum > streetInvested.maximum
@@ -109,7 +116,7 @@ internal data class HoldemHand(
             streetInvested = nextStakes,
             actions = acted,
             bets = bets + if (raised) 1 else 0,
-            lastAction = "${turn.title}${move.title}" + if (amount > 0) " ${amount / CENTS_PER_CHIP}" else "",
+            log = history,
         )
 
         if (nextStakes.player != nextStakes.bot) return next
@@ -141,7 +148,9 @@ internal data class HoldemHand(
 }
 
 internal object HoldemOpponent {
-    fun choose(view: HoldemDecision, next: (Int) -> Int = NumberDraw::nextInt): HoldemMove {
+    fun choose(view: HoldemDecision, next: (Int) -> Int = NumberDraw::nextInt) = choose(view, HoldemStyle.BALANCED, next)
+
+    fun choose(view: HoldemDecision, style: HoldemStyle, next: (Int) -> Int = NumberDraw::nextInt): HoldemMove {
         val aggression = if (view.board.isEmpty()) {
             val ranks = view.hole.map(PokerHands::rank)
             when {
@@ -165,10 +174,20 @@ internal object HoldemOpponent {
             HoldemMove.ALL_IN in view.legal && view.remaining > view.due -> HoldemMove.ALL_IN
             else -> null
         }
-        if (betting != null && roll < aggression / 2) return betting
+        val bettingChance = when (style) {
+            HoldemStyle.TIGHT -> aggression / 3
+            HoldemStyle.BALANCED -> aggression / 2
+            HoldemStyle.AGGRESSIVE -> (aggression / 2 + 17).coerceAtMost(95)
+        }
+        if (betting != null && roll < bettingChance) return betting
         if (HoldemMove.CHECK in view.legal) return HoldemMove.CHECK
         val price = (100 * view.due / (view.pot + view.due)).toInt()
-        if (roll > (aggression + 48 - price).coerceIn(15, 98)) return HoldemMove.FOLD
+        val callBias = when (style) {
+            HoldemStyle.TIGHT -> 34
+            HoldemStyle.BALANCED -> 48
+            HoldemStyle.AGGRESSIVE -> 61
+        }
+        if (roll > (aggression + callBias - price).coerceIn(15, 98)) return HoldemMove.FOLD
         return if (HoldemMove.CALL in view.legal) HoldemMove.CALL else HoldemMove.ALL_IN
     }
 }
@@ -178,10 +197,13 @@ internal data class HoldemState(
     override val rounds: Long = 0,
     val nextButton: HoldemSeat = HoldemSeat.PLAYER,
     val hand: HoldemHand? = null,
+    val style: HoldemStyle = HoldemStyle.BALANCED,
 ) : RoundTableState {
     override val inPlay get() = hand != null && hand.result == null
     val canDeal get() = !inPlay && balance >= 200L
     val available get() = if (inPlay) balance - checkNotNull(hand).invested.player else balance
+
+    fun chooseStyle(value: HoldemStyle): HoldemState? = if (!inPlay) copy(style = value) else null
 
     fun deal(cards: List<Card> = VideoPoker.newDeck()): HoldemState? {
         if (!canDeal || cards.size < 12 || cards.take(12).toSet().size != 12) return null
