@@ -24,7 +24,12 @@ internal class CrapsActivity : PocketTableActivity<CrapsState>() {
         setBackgroundColor(Palette.panel)
         put(tableTitle("双骰托盘", if (game.inPlay) "POINT ON" else "COME OUT"))
         val dice = game.rolls.lastOrNull()
-        put(CrapsDiceView(context, dice).also { tray = it }, MATCH, if (metrics.short) 100 else 128)
+        val trayHeight = when {
+            metrics.roomyTable -> (metrics.height * .30f).toInt().coerceIn(135, 234)
+            metrics.short -> 100
+            else -> 128
+        }
+        put(CrapsDiceView(context, dice).also { tray = it }, MATCH, trayHeight)
         put(tableMetrics("目标点" to (game.point?.toString() ?: "未建立"),
             "双骰合计" to (dice?.let { "${it.total} 点" } ?: "—"), "线注" to amount(game.wager)))
         rule(Palette.line)

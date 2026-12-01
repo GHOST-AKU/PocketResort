@@ -65,11 +65,12 @@ internal class KenoActivity : PocketTableActivity<KenoState>() {
             pad(8, 5)
             val boardWidth = if (metrics.wide) metrics.width * 0.64f else metrics.width.toFloat()
             val columns = if (boardWidth >= 475) 10 else 5
+            val cellHeight = if (metrics.roomyTable && columns == 10) ((metrics.height - 315) / 8).coerceIn(42, 60) else 42
             KenoRules.pool.chunked(20).forEach { group ->
                 put(label("${group.first()}–${group.last()}", 11f).apply { pad(1, 5) })
                 put(numberGrid(group.map { number ->
                     numberCell(number, showing)
-                }, columns, 42))
+                }, columns, cellHeight))
                 gap(4)
             }
         })

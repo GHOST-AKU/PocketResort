@@ -18,7 +18,11 @@ internal class PaiGowActivity : PocketTableActivity<PaiGowState>() {
         setBackgroundColor(Palette.panel)
         val result = game.result
         val hand = game.hand
-        val height = if (metrics.short) 50 else 65
+        val height = when {
+            metrics.roomyTable -> ((metrics.height - 245) / 3).coerceIn(69, 131)
+            metrics.short -> 50
+            else -> 65
+        }
         if (result == null) {
             put(pokerSection("庄家", "盖牌", pokerCards(List(7) { null }, height, columns = 7)))
             put(pokerSection("你的七张牌", "${game.selected.size}/2 小手",

@@ -80,7 +80,7 @@ internal class LoungeActivity : ResortActivity() {
     private fun UiKit.menu() = column().apply {
         setBackgroundColor(Palette.paper)
         pad(metrics.gutter, 10)
-        put(tableTitle("酒廊酒单", "座位与牌局均保留"))
+        put(tableTitle("酒廊酒单", "免费点单"))
         val columns = if (metrics.wide || metrics.width >= 360) 2 else 1
         LoungeMenu.entries.chunked(columns).forEach { items ->
             gap(7)
@@ -98,7 +98,11 @@ internal class LoungeActivity : ResortActivity() {
         setBackgroundColor(Palette.card)
         put(DrinkGlass(context, item.recipe).apply {
             setBackgroundColor(Palette.panel)
-        }, MATCH, if (metrics.short) 74 else 108)
+        }, MATCH, when {
+            metrics.roomyTable -> (metrics.height / 4).coerceIn(110, 169)
+            metrics.short -> 74
+            else -> 108
+        })
         rule(Palette.line)
         put(column().apply {
             pad(8, 8)

@@ -53,7 +53,11 @@ internal class HoldemActivity : PocketTableActivity<HoldemState>() {
         val hand = game.hand
         val result = hand?.result
         val board = hand?.board.orEmpty()
-        val height = if (metrics.short) 61 else 80
+        val height = when {
+            metrics.roomyTable -> ((metrics.height - 285) / 3).coerceIn(82, 155)
+            metrics.short -> 61
+            else -> 80
+        }
         val botCards = if (result?.botBest != null) hand.bot else List(2) { null }
         val playerCards = hand?.player ?: List(2) { null }
 

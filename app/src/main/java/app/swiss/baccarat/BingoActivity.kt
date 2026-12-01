@@ -116,7 +116,11 @@ internal class BingoActivity : PocketTableActivity<BingoState>() {
                     else -> value.toString()
                 }
             }
-        }, 5, if (metrics.short) 35 else 42))
+        }, 5, when {
+            metrics.roomyTable -> ((metrics.height - 285) / 5).coerceIn(46, 85)
+            metrics.short -> 35
+            else -> 42
+        }))
     }
 
     override fun UiKit.sideArea() = column().apply {

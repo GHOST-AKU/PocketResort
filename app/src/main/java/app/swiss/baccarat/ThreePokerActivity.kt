@@ -31,7 +31,11 @@ internal class ThreePokerActivity : PocketTableActivity<ThreePokerState>() {
         setBackgroundColor(Palette.panel)
         val hand = game.hand
         val result = game.result
-        val cardHeight = if (metrics.short) 72 else 101
+        val cardHeight = when {
+            metrics.roomyTable -> ((metrics.height - 320) / 2).coerceIn(101, 192)
+            metrics.short -> 72
+            else -> 101
+        }
         val revealDealer = result != null && !result.folded
         put(pokerSection("庄家", if (revealDealer) hand?.dealerScore?.kind?.title.orEmpty() else "",
             pokerCards(if (revealDealer) hand?.dealer ?: List(3) { null } else List(3) { null }, cardHeight)))
