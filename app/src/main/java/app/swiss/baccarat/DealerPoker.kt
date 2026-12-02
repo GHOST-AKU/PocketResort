@@ -21,6 +21,8 @@ internal data class ThreePokerResult(
     val net get() = anteNet + playNet + pairNet + bonus
 }
 
+internal data class ThreePokerBet(val chip: Long, val side: Boolean)
+
 internal data class ThreePokerState(
     override val balance: Long,
     override val rounds: Long = 0,
@@ -28,6 +30,7 @@ internal data class ThreePokerState(
     val pairPlus: Long = 0,
     val hand: ThreePokerHand? = null,
     val result: ThreePokerResult? = null,
+    val placed: List<ThreePokerBet> = emptyList(),
 ) : RoundTableState {
     override val inPlay get() = hand != null && result == null
     val available get() = if (result != null) balance else balance - ante - pairPlus
@@ -39,10 +42,17 @@ internal data class ThreePokerState(
         val newAnte = if (side) ante else ante + chip
         val newPair = if (side) pairPlus + chip else pairPlus
         if (newAnte * 2 + newPair > balance) return null
-        return copy(ante = newAnte, pairPlus = newPair)
+        return copy(ante = newAnte, pairPlus = newPair, placed = placed + ThreePokerBet(chip, side))
     }
 
-    fun clearBets(): ThreePokerState? = if (hand == null) copy(ante = 0, pairPlus = 0) else null
+    fun undoBet(): ThreePokerState? {
+        if (hand != null) return null
+        val last = placed.lastOrNull() ?: return null
+        return copy(ante = ante - if (last.side) 0 else last.chip,
+            pairPlus = pairPlus - if (last.side) last.chip else 0, placed = placed.dropLast(1))
+    }
+
+    fun clearBets(): ThreePokerState? = if (hand == null) copy(ante = 0, pairPlus = 0, placed = emptyList()) else null
 
     fun deal(cards: List<Card> = VideoPoker.newDeck()): ThreePokerState? {
         if (!canDeal || cards.size < 6 || cards.take(6).toSet().size != 6) return null
@@ -55,10 +65,11 @@ internal data class ThreePokerState(
     fun fold(): ThreePokerState? =
         if (inPlay) complete(ThreePokerResult("弃牌", true, -ante, 0, -pairPlus, 0)) else null
 
-    fun next(): ThreePokerState? = if (result != null) copy(ante = 0, pairPlus = 0, hand = null, result = null) else null
+    fun next(): ThreePokerState? =
+        if (result != null) copy(ante = 0, pairPlus = 0, hand = null, result = null, placed = emptyList()) else null
 
     fun reuseBets(): ThreePokerState? =
-        if (result != null && ante * 2 + pairPlus <= balance) copy(hand = null, result = null) else null
+        if (result != null && ante * 2 + pairPlus <= balance) copy(hand = null, result = null, placed = emptyList()) else null
 
     private fun settle(): ThreePokerState {
         val active = checkNotNull(hand)
@@ -178,6 +189,8 @@ internal data class PaiGowState(
 
     fun suggest(favorHigh: Boolean = false): PaiGowState? =
         if (inPlay) copy(selected = PaiGow.recommend(checkNotNull(hand).player, favorHigh).lowIndices) else null
+
+    fun clearSplit(): PaiGowState? = if (inPlay && selected.isNotEmpty()) copy(selected = emptySet()) else null
 
     fun settle(): PaiGowState? {
         if (!inPlay) return null
