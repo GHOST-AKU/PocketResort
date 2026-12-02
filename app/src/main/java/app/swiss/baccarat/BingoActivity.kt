@@ -72,7 +72,7 @@ internal class BingoActivity : PocketTableActivity<BingoState>() {
         val pattern = round?.pattern ?: game.pattern
         val ready = !game.inPlay
         val body = tableBodyHeight(ready)
-        val room = body - (if (metrics.wide) 126 else 169) - if (round?.started == false) 23 else 0
+        val room = body - (if (metrics.wide) 126 else 219) - if (round?.started == false) 23 else 0
         val cell = (room / 5).coerceIn(22, if (metrics.wide) 70 else 58)
         val activeSeat = if (round == null) 0 else seat
         setBackgroundColor(Palette.panel)
@@ -86,10 +86,14 @@ internal class BingoActivity : PocketTableActivity<BingoState>() {
         }) else {
             put(caller(round, pattern, stacked = false), MATCH, 57)
             gap(5)
+            if (round != null) {
+                put(seats(round), MATCH, 39)
+                gap(4)
+            }
             put(cardGrid(round, activeSeat, cell))
         }
         gap(4)
-        if (round != null) put(seats(round), MATCH, if (metrics.compact) 33 else 40)
+        if (metrics.wide && round != null) put(seats(round), MATCH, if (metrics.compact) 33 else 40)
         if (round?.started == false) {
             val title = when {
                 0 !in round.winners -> "电脑先完成"
