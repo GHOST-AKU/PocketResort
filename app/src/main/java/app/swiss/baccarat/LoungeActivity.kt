@@ -1,5 +1,6 @@
 package app.swiss.baccarat
 
+import android.animation.ValueAnimator
 import android.content.Intent
 import android.os.Bundle
 import android.text.Editable
@@ -22,6 +23,8 @@ internal class LoungeActivity : ResortActivity() {
     private var page = 0
     private var recipe = DrinkRecipe()
     private var category: DrinkCategory? = null
+    private var mixerField = MixerField.CUP
+    private var optionScroll: ScrollView? = null
     private var drinkName = ""
     private var drinks = emptyList<DrinkRecord>()
     private var list: ScrollView? = null
@@ -31,6 +34,7 @@ internal class LoungeActivity : ResortActivity() {
         savedInstanceState?.let {
             page = it.getInt("lounge_page").coerceIn(TABS.indices)
             category = DrinkCategory.entries.getOrNull(it.getInt("lounge_category", -1))
+            mixerField = MixerField.entries.getOrNull(it.getInt("lounge_field")) ?: MixerField.CUP
             showCount = it.getInt("lounge_count", 24).coerceAtLeast(24)
             drinkName = it.getString("lounge_name").orEmpty()
             recipe = DrinkRecipe(
@@ -50,6 +54,7 @@ internal class LoungeActivity : ResortActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt("lounge_page", page)
         outState.putInt("lounge_category", category?.ordinal ?: -1)
+        outState.putInt("lounge_field", mixerField.ordinal)
         outState.putInt("lounge_count", showCount)
         outState.putString("lounge_name", drinkName)
         outState.putInt("lounge_cup", recipe.cup.ordinal)
@@ -63,21 +68,17 @@ internal class LoungeActivity : ResortActivity() {
     }
 
     override fun createScreen(): View = with(ui) {
-        val position = list?.scrollY ?: 0
-        val pageContent = when (page) {
-            1 -> mixer()
-            2 -> collection()
-            else -> menu()
+        val panel = if (page == 1) mixer() else {
+            val position = list?.scrollY ?: 0
+            val scroll = bodyScroll(if (page == 2) collection() else menu())
+            if (position > 0) scroll.post { scroll.scrollTo(0, position) }
+            list = scroll
+            if (page == 0) column().apply {
+                put(menuFilters(), MATCH, 47)
+                rule(Palette.line)
+                flex(scroll)
+            } else scroll
         }
-        val scroll = bodyScroll(pageContent)
-        if (position > 0) scroll.post { scroll.scrollTo(0, position) }
-        list = scroll
-
-        val panel = if (page == 0) column().apply {
-            put(menuFilters(), MATCH, 47)
-            rule(Palette.line)
-            flex(scroll)
-        } else scroll
         column().apply {
             put(header("度假村酒廊", "RESORT LOUNGE"), MATCH, if (metrics.short) 53 else 64)
             rule(Palette.ink)
@@ -161,52 +162,97 @@ internal class LoungeActivity : ResortActivity() {
         })
     }
 
-    private fun UiKit.recipeSummary() = column().apply {
-        put(tableMetrics("基底" to recipe.base.title, "辅料" to recipe.mixer.title))
-        rule(Palette.line)
-        put(tableMetrics("风味" to recipe.flavor.title, "冰型" to recipe.ice.title))
-        rule(Palette.line)
-        put(tableMetrics("装饰" to recipe.garnish.title, "特效" to recipe.effect.title))
-    }
-
     private fun UiKit.mixer() = column().apply {
-        pad(metrics.gutter, 9)
+        pad(metrics.gutter.coerceAtMost(16), if (metrics.compact) 5 else 9)
         if (metrics.wide) {
-            put(row().apply {
-                gravity = Gravity.TOP
-                flex(preview(), WRAP)
-                gap(11)
-                flex(mixerControls(), WRAP)
+            flex(row().apply {
+                flex(preview(), weight = .72f)
+                gap(12)
+                flex(mixerControls(), weight = 1.28f)
             })
         } else {
-            put(preview())
-            gap(8)
-            put(mixerControls())
+            put(preview(), MATCH, (metrics.height / 5).coerceIn(62, 152))
+            gap(5)
+            flex(mixerControls())
         }
+        gap(5)
+        put(mixerFooter(), MATCH, 49)
     }
 
     private fun UiKit.preview() = column().apply {
-        setBackgroundColor(Palette.panel)
-        put(tableTitle("预览", recipe.cup.title))
-        put(DrinkGlass(context, recipe), MATCH, if (metrics.wide) 162 else 123)
-        if (metrics.wide) put(recipeSummary())
+        setBackgroundColor(0xffe9dcc5.toInt())
+        put(sidebarHeading("杯中预览", recipe.cup.title))
+        flex(DrinkGlass(context, recipe))
+        if (metrics.wide || !metrics.compact) {
+            put(text(recipe.base.title + " · " + recipe.flavor.title, 12f, bold = true, gravity = Gravity.CENTER), MATCH, 26)
+        }
     }
 
     private fun UiKit.mixerControls() = column().apply {
-        put(tableTitle("自助调酒", "MIX"))
-        put(option("杯型", recipe.cup, DrinkCup.entries, DrinkCup::title) { recipe = recipe.copy(cup = it) }, MATCH, 47)
-        put(option("基底", recipe.base, DrinkBase.entries, DrinkBase::title) { recipe = recipe.copy(base = it) }, MATCH, 47)
-        put(option("辅料", recipe.mixer, DrinkMixer.entries, DrinkMixer::title) { recipe = recipe.copy(mixer = it) }, MATCH, 47)
-        put(option("风味", recipe.flavor, DrinkFlavor.entries, DrinkFlavor::title) { recipe = recipe.copy(flavor = it) }, MATCH, 47)
-        put(option("冰型", recipe.ice, DrinkIce.entries, DrinkIce::title) { recipe = recipe.copy(ice = it) }, MATCH, 47)
-        put(option("装饰", recipe.garnish, DrinkGarnish.entries, DrinkGarnish::title) { recipe = recipe.copy(garnish = it) }, MATCH, 47)
-        put(option("特效", recipe.effect, DrinkEffect.entries, DrinkEffect::title) { recipe = recipe.copy(effect = it) }, MATCH, 47)
-        if (recipe.effect == DrinkEffect.DIGITALIS) {
-            put(tableNote("毛地黄 ·《007：皇家赌场》彩蛋。主动确认饮用后，全部游戏休息 8 小时。"))
+        val fields = MixerField.entries
+        put(numberGrid(fields.map { field ->
+            choice(field.title, "调酒选项 ${field.title}", field == mixerField) {
+                mixerField = field
+                optionScroll = null
+                refresh()
+            }
+        }, 4, if (metrics.compact) 31 else 36))
+        gap(6)
+        val earlierY = optionScroll?.scrollY ?: 0
+        val options = when (mixerField) {
+            MixerField.CUP -> tiles(DrinkCup.entries, recipe.cup, DrinkCup::title, { recipe.copy(cup = it) }) { _, draft -> DrinkGlass(context, draft) }
+            MixerField.BASE -> tiles(DrinkBase.entries, recipe.base, DrinkBase::title, { recipe.copy(base = it) }) { base, _ -> swatch(base.tone) }
+            MixerField.MIXER -> tiles(DrinkMixer.entries, recipe.mixer, DrinkMixer::title, { recipe.copy(mixer = it) }) { mixer, _ -> swatch(mixer.base?.tone) }
+            MixerField.FLAVOR -> tiles(DrinkFlavor.entries, recipe.flavor, DrinkFlavor::title, { recipe.copy(flavor = it) }) { flavor, _ ->
+                swatch(flavor.tone.takeIf { flavor != DrinkFlavor.PLAIN })
+            }
+            MixerField.ICE -> tiles(DrinkIce.entries, recipe.ice, DrinkIce::title, { recipe.copy(ice = it) }) { _, draft -> DrinkGlass(context, draft) }
+            MixerField.GARNISH -> tiles(DrinkGarnish.entries, recipe.garnish, DrinkGarnish::title, { recipe.copy(garnish = it) }) { _, draft -> DrinkGlass(context, draft) }
+            MixerField.EFFECT -> tiles(DrinkEffect.entries, recipe.effect, DrinkEffect::title, { recipe.copy(effect = it) }) { _, draft -> DrinkGlass(context, draft) }
         }
-        gap(3)
-        put(EditText(context).apply {
-            hint = "给饮品取名"
+        val scroll = bodyScroll(column().apply {
+            put(options)
+            if (mixerField == MixerField.EFFECT && recipe.effect == DrinkEffect.DIGITALIS) {
+                put(tableNote("游戏彩蛋。主动确认饮用后触发 8 小时休息。"))
+            }
+        })
+        scroll.isVerticalScrollBarEnabled = true
+        optionScroll = scroll
+        if (earlierY > 0) scroll.post { scroll.scrollTo(0, earlierY) }
+        flex(scroll)
+    }
+
+    private fun UiKit.swatch(color: Int?) = text(if (color == null) "—" else "", 15f, Palette.muted, gravity = Gravity.CENTER).apply {
+        setBackgroundColor(color ?: Palette.panel)
+    }
+
+    private fun <T> UiKit.tiles(
+        choices: List<T>, selected: T, title: (T) -> String, draft: (T) -> DrinkRecipe,
+        example: (T, DrinkRecipe) -> View,
+    ): View {
+        val columns = if (metrics.wide) 4 else 3
+        return numberGrid(choices.map { value ->
+            val active = value == selected
+            val next = draft(value)
+            column().apply {
+                pad(5, 3)
+                val sample = example(value, next).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+                flex(sample)
+                put(text(title(value), 11f, if (active) Palette.red else Palette.ink, bold = active,
+                    gravity = Gravity.CENTER, lines = 2), MATCH, 24)
+                press({ recipe = next; refresh() }, "${mixerField.title} ${title(value)}",
+                    fill = Palette.card, border = if (active) Palette.red else Palette.line, stroke = if (active) 2 else 1)
+                isSelected = active
+            }
+        }, columns, if (metrics.compact) 57 else 72, spacing = 4)
+    }
+
+    private fun UiKit.mixerFooter() = row().apply {
+        setBackgroundColor(Palette.card)
+        pad(5, 2)
+        flex(EditText(context).apply {
+            textSize = 14f
+            hint = "饮品名称"
             contentDescription = "饮品名称"
             setSingleLine()
             filters = arrayOf(InputFilter.LengthFilter(24))
@@ -218,25 +264,17 @@ internal class LoungeActivity : ResortActivity() {
                 }
                 override fun afterTextChanged(s: Editable?) = Unit
             })
-        }, MATCH, 45)
-        gap(5)
-        put(row().apply {
-            flex(textButton("重置") { loadRecipe("", DrinkRecipe()) })
-            gap(6)
-            flex(button("调制并保存", null, prominent = true, action = ::mix), weight = 2f)
-        }, MATCH, 47)
+        })
+        gap(4)
+        put(textButton("重置") { loadRecipe("", DrinkRecipe()) }, 46, MATCH)
+        gap(3)
+        put(button("调制并保存", null, prominent = true, action = ::mix), 115, MATCH)
     }
 
-    private fun <T> UiKit.option(field: String, selected: T, options: List<T>, label: (T) -> String, update: (T) -> Unit): View =
-        textButton("$field · ${label(selected)}  ›") {
-            MaterialAlertDialogBuilder(this@LoungeActivity)
-                .setTitle(field)
-                .setSingleChoiceItems(options.map(label).toTypedArray(), options.indexOf(selected)) { dialog, index ->
-                    update(options[index])
-                    dialog.dismiss()
-                    refresh()
-                }.setNegativeButton("取消", null).show()
-        }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }
+    private enum class MixerField(val title: String) {
+        CUP("杯型"), BASE("基底"), MIXER("辅料"), FLAVOR("风味"),
+        ICE("冰型"), GARNISH("装饰"), EFFECT("特效"),
+    }
 
     private fun UiKit.collection() = column().apply {
         pad(metrics.gutter, 9)
@@ -266,6 +304,8 @@ internal class LoungeActivity : ResortActivity() {
     private fun loadRecipe(title: String, draft: DrinkRecipe) {
         recipe = draft
         drinkName = title
+        mixerField = MixerField.CUP
+        optionScroll = null
         select(1)
     }
 
@@ -310,9 +350,12 @@ internal class LoungeActivity : ResortActivity() {
         }
         options.show()
         if (justMade && preferences.motion) {
-            glass.alpha = 0f
-            glass.translationY = dp(9).toFloat()
-            glass.animate().alpha(1f).translationY(0f).setDuration(260).start()
+            glass.fillFraction = 0f
+            ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 480
+                addUpdateListener { glass.fillFraction = it.animatedValue as Float }
+                start()
+            }
         }
     }
 

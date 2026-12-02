@@ -3,13 +3,8 @@ package app.swiss.baccarat
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.text.Editable
-import android.text.InputFilter
-import android.text.InputType
-import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
-import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
 import app.swiss.baccarat.table.Palette as TablePalette
@@ -28,7 +23,8 @@ internal class LotteryActivity : ResortActivity() {
     private var countLimit = 24
     private var remainingLabel: TextView? = null
     private var saleButton: MaterialButton? = null
-    private var entry: EditText? = null
+    private var digits = emptyList<TextView>()
+    private var eraseButton: MaterialButton? = null
     private var selectedScratch: String? = null
     private var scratchBoard: ScratchBoard? = null
     private var scratchProgress: TextView? = null
@@ -116,7 +112,8 @@ internal class LotteryActivity : ResortActivity() {
     override fun createScreen(): View = with(ui) {
         remainingLabel = null
         saleButton = null
-        entry = null
+        digits = emptyList()
+        eraseButton = null
         scratchBuyButton = null
         scratchBoard = null
         scratchProgress = null
@@ -132,85 +129,117 @@ internal class LotteryActivity : ResortActivity() {
             put(tableMetadata(caption, "可用筹码", amount(snapshot.account.balance)), MATCH, 33)
             rule(Palette.ink)
             flex(tableSidebar(TABS, page, 42, { next -> page = next; refresh() }, bodyScroll(panel)))
+            if (page == 0) {
+                rule(TablePalette.line)
+                put(row().apply {
+                    setBackgroundColor(TablePalette.card)
+                    pad(metrics.gutter, 3)
+                    if (metrics.wide) {
+                        flex(text("三位顺序全中 · 返还 9,000", 12f, TablePalette.ink, bold = true), MATCH)
+                        gap(9)
+                    }
+                    flex(button("购票 · 10 筹码", null, prominent = true, action = ::confirmPurchase).apply {
+                        isEnabled = canBuy()
+                        saleButton = this
+                    }, MATCH, if (metrics.wide) 1.17f else 1f)
+                }, MATCH, 48)
+            }
         }
     }
 
     private fun UiKit.sellingPage() = column().apply {
         setBackgroundColor(Palette.paper)
-        pad(metrics.gutter, 9)
+        pad(metrics.gutter, if (metrics.compact) 6 else 12)
         if (metrics.wide) {
             put(row().apply {
                 gravity = Gravity.TOP
-                flex(drawSchedule(), WRAP)
-                gap(12)
-                flex(ticketForm(), WRAP)
+                flex(drawSchedule(), WRAP, .83f)
+                gap(16)
+                flex(ticketForm(), WRAP, 1.17f)
             })
         } else {
             put(drawSchedule())
-            gap(9)
-            put(ticketForm())
-        }
-        val last = snapshot.account.lottery.results.maxByOrNull { it.key }
-        if (last != null) {
             gap(12)
-            put(tableTitle("最近一次开奖", LotteryRules.date(last.key)))
-            put(infoRow("开奖号码", LotteryRules.format(last.value)))
+            put(ticketForm())
         }
     }
 
     private fun UiKit.drawSchedule() = column().apply {
-        setBackgroundColor(Palette.card)
         val period = windowState.period
-        put(tableTitle("本期开奖", LotteryRules.date(period.drawAt)))
-        put(infoRow("停售", "19:59"))
-        rule(Palette.line)
-        put(infoRow("开奖", "20:00"))
-        rule(Palette.line)
-        put(text(timerText(System.currentTimeMillis()), 16f, Palette.red, bold = true, lines = 3).apply {
-            pad(9, 9)
-            remainingLabel = this
+        val ledger = snapshot.account.lottery
+        val bought = ledger.tickets.count { it.drawAt == period.drawAt }
+        val last = ledger.results.maxByOrNull { it.key }
+        put(column().apply {
+            setBackgroundColor(TablePalette.red)
+            pad(13, if (metrics.compact) 9 else 15)
+            put(label("本期开奖　${LotteryRules.date(period.drawAt)}", 11f, TablePalette.card))
+            put(text("20:00", if (metrics.compact) 34f else 49f, TablePalette.card, bold = true, mono = true))
+            put(text(timerText(System.currentTimeMillis()), 13f, TablePalette.card, bold = true, lines = 2).apply {
+                remainingLabel = this
+            })
         })
+        put(infoRow("停售 · 北京时间", "19:59"))
         if (!snapshot.saved) put(tableNote("开奖记录暂未保存，稍后会自动重试。"))
+        if (last != null) {
+            gap(7)
+            put(sidebarHeading("最近一次开奖", LotteryRules.date(last.key)))
+            put(row().apply {
+                for (value in LotteryRules.format(last.value)) {
+                    put(text(value.toString(), 19f, TablePalette.card, bold = true, mono = true,
+                        gravity = Gravity.CENTER).apply { setBackgroundColor(TablePalette.ink) }, 34, 33)
+                    gap(4)
+                }
+            })
+        }
+        if (bought > 0) put(textButton("查看本期票根 · $bought 张") { page = RECEIPTS; refresh() }, MATCH, 38)
+        if (metrics.wide) {
+            gap(7)
+            put(textButton("九格即开票  ›") { page = SCRATCH; refresh() }, MATCH, 42)
+        }
     }
 
     private fun UiKit.ticketForm() = column().apply {
-        setBackgroundColor(Palette.card)
-        put(tableTitle("三位直选", "每注 10 筹码"))
-        put(row().apply {
-            pad(8, 4)
-            flex(EditText(context).apply {
-                contentDescription = "三位彩票号码"
-                hint = "000–999"
-                setSingleLine()
-                inputType = InputType.TYPE_CLASS_NUMBER
-                filters = arrayOf(InputFilter.LengthFilter(3))
-                setText(number)
-                addTextChangedListener(object : TextWatcher {
-                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                        number = s?.toString().orEmpty()
-                        saleButton?.isEnabled = canBuy()
-                    }
-                    override fun afterTextChanged(s: Editable?) = Unit
-                })
-                entry = this
-            })
-            gap(6)
-            put(button("机选", null, small = true, action = {
-                val picked = LotteryRules.format(NumberDraw.nextInt(1_000))
-                entry?.setText(picked)
-                entry?.setSelection(picked.length)
-            }), 72, MATCH)
-        }, MATCH, 52)
-        put(tableNote("三个数字和顺序全中，返还 9,000 筹码。重复数字和前导零都可以。"))
+        setBackgroundColor(TablePalette.card)
+        put(tableTitle("三位直选", "全中返还 9,000"))
         put(column().apply {
-            pad(8, 4)
-            put(button("购票", null, prominent = true, action = ::confirmPurchase).apply {
-                isEnabled = canBuy()
-                saleButton = this
-            }, MATCH, 48)
+            pad(12, if (metrics.compact) 4 else 8)
+            digits = List(3) {
+                text("", if (metrics.compact) 27f else 34f, bold = true, mono = true, gravity = Gravity.CENTER)
+            }
+            put(row().apply {
+                digits.forEachIndexed { index, digit ->
+                    if (index > 0) gap(5)
+                    flex(digit)
+                }
+            }, MATCH, if (metrics.compact) 35 else 55)
+            gap(if (metrics.compact) 4 else 6)
+            put(numberGrid((0..9).map { digit ->
+                button(digit.toString(), null, small = true, action = {
+                    changeNumber(if (number.length == 3) digit.toString() else number + digit)
+                }).apply { contentDescription = "数字 $digit" }
+            }, 5, if (metrics.compact) 33 else 43))
+            put(row().apply {
+                flex(textButton("退格") { changeNumber(number.dropLast(1)) }.also { eraseButton = it })
+                gap(5)
+                flex(textButton("机选") { changeNumber(LotteryRules.format(NumberDraw.nextInt(1_000))) })
+            }, MATCH, if (metrics.compact) 34 else 39)
+            changeNumber(number)
         })
         if (snapshot.account.balance < LotteryRules.PRICE) put(tableNote("可用筹码不足 10。"))
+    }
+
+    private fun changeNumber(value: String) {
+        number = value
+        digits.forEachIndexed { index, digit ->
+            val char = value.getOrNull(index)
+            val entered = char != null
+            digit.text = char?.toString() ?: "·"
+            digit.setTextColor(if (entered) TablePalette.card else TablePalette.muted)
+            digit.setBackgroundColor(if (entered) TablePalette.ink else TablePalette.panel)
+            digit.contentDescription = "第 ${index + 1} 位 ${char ?: "未选"}"
+        }
+        saleButton?.isEnabled = canBuy()
+        eraseButton?.isEnabled = value.isNotEmpty()
     }
 
     private fun UiKit.ticketsPage() = column().apply {

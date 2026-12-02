@@ -95,6 +95,12 @@ internal abstract class PocketTableActivity<S : RoundTableState> : ResortActivit
     protected fun UiKit.tableFooter(wagers: View? = null, vararg actions: GameAction) =
         gameFooter(wagers, *actions, inline = metrics.wide)
 
+    protected fun tableBodyHeight(hasWagers: Boolean = false): Int {
+        val additionalControls = if (hasWagers && !metrics.wide) 46 else 0
+        val mobileTabs = if (metrics.wide) 0 else 40
+        return metrics.height - gameHeaderHeight - 31 - 54 - 3 - mobileTabs - additionalControls
+    }
+
     private fun ScrollView.at(y: Int) = apply {
         if (y > 0) addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
             override fun onLayoutChange(view: View, left: Int, top: Int, right: Int, bottom: Int,

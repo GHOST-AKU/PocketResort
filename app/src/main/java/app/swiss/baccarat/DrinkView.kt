@@ -15,6 +15,11 @@ import kotlin.math.min
 internal class DrinkGlass(context: Context, private val recipe: DrinkRecipe) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val cup = Path()
+    var fillFraction = 1f
+        set(value) {
+            field = value
+            invalidate()
+        }
     private val shape = when (recipe.cup) {
         DrinkCup.HIGHBALL -> GlassShape(25f, -41f, 22f, 34f, -25f)
         DrinkCup.TUMBLER -> GlassShape(36f, -19f, 31f, 35f, -10f)
@@ -65,9 +70,12 @@ internal class DrinkGlass(context: Context, private val recipe: DrinkRecipe) : V
         val baseTone = recipe.base.tone
         val tone = recipe.mixer.base?.let { ColorUtils.blendARGB(baseTone, it.tone, .34f) } ?: baseTone
         paint.color = if (recipe.flavor == DrinkFlavor.PLAIN) tone else ColorUtils.blendARGB(tone, recipe.flavor.tone, .28f)
-        canvas.drawRect(-46f, drinkTop, 46f, bottom, paint)
-        drawIce(canvas, drinkTop)
-        drawEffect(canvas, drinkTop, bottom)
+        val surface = bottom + (drinkTop - bottom) * fillFraction
+        canvas.drawRect(-46f, surface, 46f, bottom, paint)
+        if (fillFraction > .18f) {
+            drawIce(canvas, surface)
+            drawEffect(canvas, surface, bottom)
+        }
         canvas.restore()
         paint.color = Palette.ink
         paint.style = Paint.Style.STROKE
