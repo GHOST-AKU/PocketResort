@@ -48,6 +48,29 @@ class ExpandedNumberGamesTest {
         assertEquals(9_000L, continuing.roll(CrapsDice(3, 4))!!.balance)
     }
 
+    @Test fun crapsOddsPayTrueRatiosAndRespectTheReservedLineStake() {
+        val opening = CrapsState(10_000)
+        assertNull(opening.setOdds(1_000))
+        val pass = opening.roll(CrapsDice(3, 3))!!
+        assertEquals(5_000L, pass.maxOdds)
+        assertNull(pass.setOdds(1_200))
+        val staked = pass.setOdds(5_000)!!
+        assertEquals(4_000L, staked.available)
+        assertEquals(6_000L, staked.roll(CrapsDice(3, 3))!!.result!!.oddsNet)
+        assertEquals(4_000L, staked.roll(CrapsDice(3, 4))!!.balance)
+        val dont = opening.choose(CrapsLine.DONT_PASS)!!.roll(CrapsDice(3, 3))!!.setOdds(1_200)!!
+        assertEquals(1_000L, dont.roll(CrapsDice(3, 4))!!.result!!.oddsNet)
+    }
+
+    @Test fun kenoOddsCoverEveryHitCountAndReceiptsKeepTheirOwnWager() {
+        for (picks in KenoRules.selections) {
+            assertEquals(1.0, (0..picks).sumOf { KenoRules.chance(picks, it) }, 1e-12)
+        }
+        val current = KenoState(10_000).quickPick(2) { 0 }!!.draw((1..20).toList())!!
+        val later = current.nextTicket()!!.setWager(100)!!.draw((1..20).toList())!!
+        assertEquals(listOf(100L, 1_000L), later.history.map { it.wager })
+    }
+
     @Test fun bingoUsesTheSharedBallAndSplitsAWinningPoolOncePerSeat() {
         val first = BingoRules.card { 0 }
         val other = BingoRules.card { it - 1 }
@@ -66,6 +89,20 @@ class ExpandedNumberGamesTest {
         assertNull(won.call())
         assertEquals(diagonal, won.round.balls)
         assertEquals(12, BingoRules.lines.size)
+    }
+
+    @Test fun bingoUsesTheChosenPatternAndIdentifiesTheLastMissingNumber() {
+        val card = BingoRules.card { 0 }
+        val corners = listOf(0, 4, 20, 24).map(card.numbers::get)
+        val bag = corners + (1..75).filterNot { it in corners }
+        val state = BingoState(10_000).choosePattern(BingoPattern.CORNERS)!!.start(List(3) { card }, bag)!!
+        val near = (1..3).fold(state) { current, _ -> current.call()!! }
+        assertEquals(setOf(corners.last()), near.round!!.missingForBingo(0))
+        assertEquals(1, near.round.closest(0))
+        assertNull(near.choosePattern(BingoPattern.FULL))
+        val won = near.call()!!
+        assertFalse(won.inPlay)
+        assertEquals(4, Integer.bitCount(won.round!!.completedCells(0)))
     }
 
     @Test fun rouletteStartsFastThenSlowsAndLandsInEveryPocket() {

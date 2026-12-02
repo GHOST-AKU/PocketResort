@@ -23,6 +23,6 @@ internal enum class ResortRoom(
     BINGO("75 球宾果", "75 BALL BINGO", "三张卡听号，抢先连线", ResortArt.NUMBERS, BingoActivity::class.java),
     HOLDEM("单挑德州扑克", "HEADS-UP HOLD’EM", "与电脑进行固定限注单挑", ResortArt.TWENTY_ONE, HoldemActivity::class.java),
     PAI_GOW("牌九扑克", "PAI GOW POKER", "七张牌拆成五张和两张", ResortArt.CARDS, PaiGowActivity::class.java),
-    LOTTERY("彩票柜台", "LOTTERY", "三位数直选，每天 20:00 开奖", ResortArt.TICKET, LotteryActivity::class.java, table = false),
+    LOTTERY("彩票柜台", "LOTTERY", "三位直选与即开刮票", ResortArt.TICKET, LotteryActivity::class.java, table = false),
     LOUNGE("度假村酒廊", "RESORT LOUNGE", "点单、自助调酒与我的饮品", ResortArt.GLASS, LoungeActivity::class.java, table = false),
 }

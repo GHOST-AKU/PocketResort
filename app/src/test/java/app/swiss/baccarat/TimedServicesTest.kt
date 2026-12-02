@@ -64,6 +64,28 @@ class TimedServicesTest {
         assertEquals(drawn.ledger, drawn.ledger.advance(day, watchedDraw = day) { error("Already drawn") }.ledger)
     }
 
+    @Test fun scratchTicketsKeepTheirFacesAndPartialProgressInTheWalletTail() {
+        val ticket = ScratchRules.newTicket("ticket", 123) { 1 }
+        val partial = ticket.copy(revealed = 0b101)
+        assertEquals(ScratchSymbol.CROWN, partial.target)
+        assertEquals(2, partial.matches)
+        assertEquals(0L, partial.payout)
+        val settled = ticket.copy(id = "settled", revealed = ScratchRules.ALL)
+        assertEquals(9, settled.matches)
+        assertEquals(200_000L, settled.payout)
+        val ledger = LotteryLedger(sealedThrough = 456)
+        val bytes = ByteArrayOutputStream()
+        DataOutputStream(bytes).use {
+            it.writeLotteryLedger(ledger)
+            it.writeScratchTickets(listOf(partial, settled))
+        }
+        DataInputStream(bytes.toByteArray().inputStream()).use {
+            assertEquals(ledger, it.readLotteryLedger())
+            assertEquals(listOf(partial, settled), it.readScratchTickets())
+        }
+        assertTrue(DataInputStream(byteArrayOf().inputStream()).readScratchTickets().isEmpty())
+    }
+
     @Test fun loungeRestUsesMonotonicTimeOnTheSameBootAndExpiresAfterEightHours() {
         val start = RestClock(10_000_000L, 88_000L, 3)
         val period = DrinkRest.from(start)

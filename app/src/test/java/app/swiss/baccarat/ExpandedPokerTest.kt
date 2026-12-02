@@ -38,6 +38,22 @@ class ExpandedPokerTest {
         assertEquals(PokerHands.five(wheel), PokerHands.best(wheel + Card(8, 1) + Card(9, 1)).score)
     }
 
+    @Test fun threePokerUndoRemovesTheLastPlacementOnlyBeforeDealing() {
+        val game = ThreePokerState(10_000).place(1_000, false)!!.place(100, true)!!.place(100, false)!!
+        val two = game.undoBet()!!
+        assertEquals(1_000L, two.ante)
+        assertEquals(100L, two.pairPlus)
+        assertEquals(game.balance, two.balance)
+        val one = two.undoBet()!!
+        assertEquals(0L, one.pairPlus)
+        assertEquals(1_000L, one.ante)
+        val dealt = one.deal()!!
+        assertNull(dealt.undoBet())
+        val reused = dealt.fold()!!.reuseBets()!!
+        assertNull(reused.undoBet())
+        assertEquals(1_000L, reused.ante)
+    }
+
     @Test fun paiGowRejectsAFoulAndPaysWithCentPrecision() {
         val player = listOf(Card(1, 0), Card(1, 1), Card(13, 0), Card(13, 1), Card(4, 0), Card(7, 1), Card(9, 2))
         val dealer = listOf(Card(11, 0), Card(11, 1), Card(10, 0), Card(10, 1), Card(3, 0), Card(6, 1), Card(8, 2))

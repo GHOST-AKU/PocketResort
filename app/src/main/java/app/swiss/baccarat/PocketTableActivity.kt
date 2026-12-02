@@ -21,17 +21,22 @@ internal abstract class PocketTableActivity<S : RoundTableState> : ResortActivit
     private var asideScroll: ScrollView? = null
     private var savedPlayY = 0
     private var savedAsideY = 0
+    private var mobileTab = 0
+    protected open val detailTitle = "记录与规则"
+    protected open val tableCaption get() = if (game.inPlay) "第 ${game.rounds + 1} 局 · 进行中" else "已完成 ${game.rounds} 局"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         session = openChipSession(savedInstanceState, ::initial, { it.balance }, { it.rounds > 0 && !it.inPlay })
         savedPlayY = savedInstanceState?.getInt("play_y") ?: 0
         savedAsideY = savedInstanceState?.getInt("aside_y") ?: 0
+        mobileTab = savedInstanceState?.getInt("table_tab")?.coerceIn(0, 1) ?: 0
         super.onCreate(savedInstanceState)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt("play_y", playScroll?.scrollY ?: savedPlayY)
         outState.putInt("aside_y", asideScroll?.scrollY ?: savedAsideY)
+        outState.putInt("table_tab", mobileTab)
         super.onSaveInstanceState(outState)
     }
 
@@ -41,7 +46,11 @@ internal abstract class PocketTableActivity<S : RoundTableState> : ResortActivit
 
     protected fun apply(next: S?, showTop: Boolean = false): Boolean {
         if (next == null || !commitTable(session, next, next.rounds != game.rounds)) return false
-        if (showTop) playScroll?.scrollTo(0, 0)
+        if (showTop) {
+            mobileTab = 0
+            playScroll?.scrollTo(0, 0)
+            savedPlayY = 0
+        }
         refresh()
         return true
     }
@@ -56,7 +65,7 @@ internal abstract class PocketTableActivity<S : RoundTableState> : ResortActivit
         column().apply {
             put(gameHeader(titleText, englishTitle, ::showRules), MATCH, gameHeaderHeight)
             rule(Palette.ink)
-            put(tableMetadata("第 ${game.rounds + 1} 局", "可用筹码", amount(available(game))), MATCH, 31)
+            put(tableMetadata(tableCaption, "可用筹码", amount(available(game))), MATCH, 31)
             rule(Palette.ink)
             if (metrics.wide) {
                 flex(row().apply {
@@ -69,18 +78,27 @@ internal abstract class PocketTableActivity<S : RoundTableState> : ResortActivit
                     flex(right)
                 })
             } else {
-                val scroll = bodyScroll(column().apply {
-                    put(play)
-                    rule(Palette.ink)
-                    put(aside)
-                }).at(playY)
-                playScroll = scroll
-                asideScroll = null
-                flex(scroll)
+                val onTable = mobileTab == 0
+                val scroll = if (onTable) bodyScroll(play).at(playY) else bodyScroll(aside).at(asideY)
+                playScroll = scroll.takeIf { onTable }
+                asideScroll = scroll.takeUnless { onTable }
+                savedPlayY = playY
+                savedAsideY = asideY
+                val tabs = listOf(TableTab("牌桌", Glyph.CARDS), TableTab(detailTitle, Glyph.LIST))
+                flex(tableSidebar(tabs, mobileTab, 39, { next -> mobileTab = next; refresh() }, scroll))
             }
             rule(Palette.ink)
             put(actions())
         }
+    }
+
+    protected fun UiKit.tableFooter(wagers: View? = null, vararg actions: GameAction) =
+        gameFooter(wagers, *actions, inline = metrics.wide)
+
+    protected fun tableBodyHeight(hasWagers: Boolean = false): Int {
+        val additionalControls = if (hasWagers && !metrics.wide) 46 else 0
+        val mobileTabs = if (metrics.wide) 0 else 40
+        return metrics.height - gameHeaderHeight - 31 - 54 - 3 - mobileTabs - additionalControls
     }
 
     private fun ScrollView.at(y: Int) = apply {
@@ -102,20 +120,40 @@ internal abstract class PocketTableActivity<S : RoundTableState> : ResortActivit
 
 internal data class GameAction(val title: String, val run: (() -> Unit)?, val main: Boolean = false)
 
-internal fun UiKit.gameFooter(wagers: View? = null, vararg actions: GameAction) = column().apply {
+internal fun UiKit.gameFooter(wagers: View? = null, vararg actions: GameAction, inline: Boolean = false) = column().apply {
     setBackgroundColor(Palette.card)
     pad(8, 4)
-    wagers?.let {
-        put(it, MATCH, 43)
-        gap(3)
-    }
-    put(row().apply {
+    val controls = row().apply {
         actions.forEachIndexed { index, action ->
             if (index > 0) gap(5)
             flex(button(action.title, null, prominent = action.main, small = !action.main, action = action.run),
                 MATCH, if (action.main && actions.size > 1) 1.25f else 1f)
         }
-    }, MATCH, 46)
+    }
+    if (inline && wagers != null) put(row().apply {
+        flex(wagers, weight = 1.5f)
+        gap(10)
+        flex(controls)
+    }, MATCH, 46) else {
+        if (wagers != null) {
+            put(wagers, MATCH, 43)
+            gap(3)
+        }
+        put(controls, MATCH, 46)
+    }
+}
+
+internal fun UiKit.tableMetrics(vararg values: Pair<String, String>) = row().apply {
+    setBackgroundColor(Palette.card)
+    values.forEachIndexed { index, (title, value) ->
+        if (index > 0) rule(Palette.line)
+        flex(column().apply {
+            pad(9, 8)
+            put(text(title, 11f, Palette.muted, lines = 2))
+            gap(3)
+            put(text(value, 16f, if (index == 0) Palette.red else Palette.ink, bold = true, mono = true, lines = 2))
+        }, WRAP)
+    }
 }
 
 internal fun UiKit.wagerButtons(selected: Long, balance: Long, enabled: Boolean, choose: (Long) -> Unit) = row().apply {
