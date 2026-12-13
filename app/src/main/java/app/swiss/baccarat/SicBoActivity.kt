@@ -25,6 +25,7 @@ import java.util.Locale
 import app.swiss.baccarat.table.Palette
 
 internal class SicBoActivity : ResortActivity() {
+    override val catBusy get() = rolling
     private lateinit var store: ChipDenomination
     private lateinit var session: TableSession<SicBoState>
     private val table get() = session.state
@@ -48,7 +49,6 @@ internal class SicBoActivity : ResortActivity() {
     private lateinit var repeatButton: View
     private lateinit var rollButton: View
     private val tabs = mutableMapOf<SicBoGroup, TextView>()
-    private val chips = mutableMapOf<Long, TextView>()
     private val cells = mutableMapOf<SicBoBet, TextView>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -79,7 +79,6 @@ internal class SicBoActivity : ResortActivity() {
         val resultPosition = if (revealResult) 0 else resultScroll?.scrollY ?: 0
         revealResult = false
         tabs.clear()
-        chips.clear()
         column().apply {
             put(gameHeader("骰宝", "SIC BO", ::showHelp), MATCH, gameHeaderHeight)
             rule(Palette.ink)
@@ -88,12 +87,12 @@ internal class SicBoActivity : ResortActivity() {
             val board = bodyScroll(column().apply {
                 setBackgroundColor(Palette.card)
                 val tray = resultPanel()
-                if (metrics.roomyTable) expandTableArea(this, tray) else put(tray)
+                expandTableArea(this, tray)
                 rule(Palette.ink)
                 put(bettingPanel())
                 if (!metrics.wide) {
                     rule(Palette.ink)
-                    put(resultSidebar(inline = true))
+                    expandTableArea(this, resultSidebar(inline = true))
                 }
             })
             boardScroll = board
@@ -153,7 +152,7 @@ internal class SicBoActivity : ResortActivity() {
                 metrics.wide -> 66
                 else -> 82
             }
-            if (metrics.roomyTable) expandTableArea(this, tray, 100) else put(tray, MATCH, trayHeight)
+            expandTableArea(this, tray, if (metrics.roomyTable) 100 else trayHeight)
             rule(Palette.line)
             put(row().apply {
                 setBackgroundColor(Palette.road)
@@ -212,9 +211,9 @@ internal class SicBoActivity : ResortActivity() {
         column().apply {
             put(sidebarHeading("最近点数", "${count(rounds.size)} 局", (::showHistory).takeIf { rounds.isNotEmpty() }))
             rule(Palette.line)
-            put(column().apply {
+            expandTableArea(this, column().apply {
                 pad(7, 8)
-                put(tableRoad(rounds.asReversed().map { round ->
+                expandTableArea(this, tableRoad(rounds.asReversed().map { round ->
                     TableMark(round.dice.sum.toString(), resultTone(round.dice), spokenResult(round))
                 }, columns = 6, rows = 4, rowHeight = metrics.roadRowHeight))
                 gap(8)
@@ -241,10 +240,10 @@ internal class SicBoActivity : ResortActivity() {
         column().apply {
             put(sidebarHeading("点数分布", "${count(rounds.size)} 局"))
             rule(Palette.line)
-            put(column().apply {
+            expandTableArea(this, column().apply {
                 pad(8, 8)
                 for (values in (3..18).chunked(4)) {
-                    put(tableDistribution(values.map { "$it 点" },
+                    expandTableArea(this, tableDistribution(values.map { "$it 点" },
                         values.map { total -> rounds.count { it.dice.sum == total } },
                         values.map { if (it >= 11) Palette.red else Palette.ink },
                         totalCount = rounds.size))
@@ -263,7 +262,10 @@ internal class SicBoActivity : ResortActivity() {
         column().apply {
             put(sidebarHeading("已结算牌局", "${count(rounds.size)} 局"))
             rule(Palette.line)
-            if (rounds.isEmpty()) put(text("掷骰结算后显示记录。", 12f, Palette.muted).apply { pad(8, 8) })
+            if (rounds.isEmpty()) {
+                put(tableNote("掷骰结算后显示记录。"))
+                expandTableArea(this, roadContents())
+            }
             for (round in rounds) {
                 put(row().apply {
                     pad(8, 6)
@@ -426,9 +428,12 @@ internal class SicBoActivity : ResortActivity() {
         row().apply {
             CHIP_VALUES.forEachIndexed { index, value ->
                 if (index > 0) gap(spacing)
-                val picker = text(format(value), 12f, bold = true, mono = true, gravity = Gravity.CENTER).apply { asButton() }
-                chips[value] = picker
-                flex(picker)
+                val label = format(value)
+                val select: (() -> Unit)? = if (rolling) null else ({ chooseChip(value) })
+                flex(choice(label, "每次下注 $label 筹码", value == chip, select).apply {
+                    textSize = 12f
+                    pad(1)
+                })
             }
         }
     }
@@ -457,24 +462,13 @@ internal class SicBoActivity : ResortActivity() {
         clearButton.setAvailable(!rolling && table.pending.isNotEmpty())
         repeatButton.setAvailable(!rolling && table.repeat() != null)
         rollButton.setAvailable(!rolling && (table.pending.isNotEmpty() || table.balance == 0L))
-        for ((value, picker) in chips) {
-            val selected = value == chip
-            picker.isSelected = selected
-            picker.setTextColor(if (selected) Palette.card else Palette.ink)
-            picker.press(if (rolling) null else ({ chooseChip(value) }), "每次下注 ${format(value)} 筹码",
-                fill = if (selected) Palette.red else Palette.card,
-                border = if (selected) Palette.red else Palette.line,
-                stroke = 1,
-                radius = 2,
-                light = selected,
-            )
-        }
     }
 
     private fun chooseChip(value: Long) {
+        if (rolling || value == chip) return
         chip = value
         store.chip = value
-        updateWagerControls()
+        refresh()
     }
 
     private fun place(bet: SicBoBet) {

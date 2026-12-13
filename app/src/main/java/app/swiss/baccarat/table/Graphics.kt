@@ -5,15 +5,12 @@ import app.swiss.baccarat.*
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
-import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
-import android.widget.FrameLayout
-import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.min
 
@@ -32,29 +29,14 @@ internal object Palette {
     val road = Color.rgb(249, 247, 241)
 }
 
-internal enum class Glyph(val drawable: Int) {
-    SHOE(R.drawable.ic_material_refresh),
-    SETTINGS(R.drawable.ic_material_settings),
-    PLAY(R.drawable.ic_material_play),
-    NEXT(R.drawable.ic_material_next),
-    CLEAR(R.drawable.ic_material_clear),
-    REPEAT(R.drawable.ic_material_repeat),
-    BACK(R.drawable.ic_material_back),
-    ARROW(R.drawable.ic_material_next),
-    CARDS(R.drawable.ic_material_cards),
-    ROAD(R.drawable.ic_material_grid),
-    BARS(R.drawable.ic_material_chart),
-    LIST(R.drawable.ic_material_list),
-    HELP(R.drawable.ic_material_help),
-    DRINK(R.drawable.ic_material_local_bar),
-}
-
 internal class CardView(
     context: Context,
     private val card: Card?,
     private val emphasized: Boolean = false,
+    private val emptyLabel: String? = null,
 ) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val slotOutline = if (card == null && emptyLabel != null) DashPathEffect(floatArrayOf(3f, 2f), 0f) else null
 
     init {
         if (card != null) contentDescription = card.symbol + card.label
@@ -67,6 +49,11 @@ internal class CardView(
         canvas.save()
         canvas.translate((width - 80 * scale) / 2, (height - 112 * scale) / 2)
         canvas.scale(scale, scale)
+        if (card == null && emptyLabel != null) {
+            drawEmptySlot(canvas, emptyLabel)
+            canvas.restore()
+            return
+        }
         paint.style = Paint.Style.FILL
         paint.color = 0x16000000
         canvas.drawRoundRect(2f, 3f, 79f, 111f, 5f, 5f, paint)
@@ -79,6 +66,25 @@ internal class CardView(
         paint.style = Paint.Style.FILL
         if (card == null) drawBack(canvas) else drawFace(canvas, card)
         canvas.restore()
+    }
+
+    private fun drawEmptySlot(canvas: Canvas, label: String) {
+        paint.color = Palette.road
+        paint.style = Paint.Style.FILL
+        canvas.drawRoundRect(1f, 1f, 78f, 108f, 4.5f, 4.5f, paint)
+        paint.color = Palette.line
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 1f
+        paint.pathEffect = slotOutline
+        canvas.drawRoundRect(1f, 1f, 78f, 108f, 4.5f, 4.5f, paint)
+        paint.style = Paint.Style.FILL
+        paint.pathEffect = null
+        paint.color = Palette.muted
+        paint.textAlign = Paint.Align.CENTER
+        paint.typeface = Typeface.DEFAULT
+        paint.textSize = 13f
+        val metrics = paint.fontMetrics
+        canvas.drawText(label, 39.5f, 54.5f - (metrics.ascent + metrics.descent) / 2, paint)
     }
 
     private fun drawBack(canvas: Canvas) {
@@ -218,53 +224,5 @@ internal class RoadGridView(
             }
         }
         paint.style = Paint.Style.FILL
-    }
-}
-
-internal class SwipeFrame(
-    context: Context,
-    private val onSwipe: (direction: Int) -> Unit,
-) : FrameLayout(context) {
-    private val slop = ViewConfiguration.get(context).scaledTouchSlop
-    private var startX = 0f
-    private var startY = 0f
-    private var verticalGesture = false
-
-    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> start(event)
-            MotionEvent.ACTION_MOVE -> {
-                val x = abs(event.x - startX)
-                val y = abs(event.y - startY)
-                if (y > slop && y > x) verticalGesture = true
-                if (!verticalGesture && x > slop && x > y * 1.25f) return true
-            }
-        }
-        return false
-    }
-
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> start(event)
-            MotionEvent.ACTION_UP -> {
-                val x = event.x - startX
-                val y = event.y - startY
-                val threshold = min(width * 0.23f, 58 * resources.displayMetrics.density)
-                if (!verticalGesture && abs(x) > threshold && abs(x) > abs(y) * 1.25f) {
-                    onSwipe(if (x < 0) 1 else -1)
-                } else {
-                    performClick()
-                }
-            }
-        }
-        return true
-    }
-
-    override fun performClick(): Boolean = super.performClick()
-
-    private fun start(event: MotionEvent) {
-        startX = event.x
-        startY = event.y
-        verticalGesture = false
     }
 }

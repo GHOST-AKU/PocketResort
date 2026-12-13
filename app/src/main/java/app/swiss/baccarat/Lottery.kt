@@ -88,8 +88,12 @@ internal object LotteryRules {
         return LotteryWindow(LotteryPeriod(next, next - CUTOFF_LEAD), phase, watermark)
     }
 
-    fun date(drawAt: Long): String =
-        SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply { timeZone = zone }.format(Date(drawAt))
+    fun date(drawAt: Long): String = displayTime(drawAt, "yyyy-MM-dd")
+
+    fun timestamp(time: Long): String = displayTime(time, "yyyy-MM-dd HH:mm")
+
+    private fun displayTime(time: Long, pattern: String): String =
+        SimpleDateFormat(pattern, Locale.ROOT).apply { timeZone = zone }.format(Date(time))
 
     fun format(number: Int): String = number.toString().padStart(3, '0')
 }

@@ -15,14 +15,24 @@ internal class BlackjackStatsPanel(
 ) {
     private val inset get() = if (metrics.wide) 9 else metrics.gutter
 
+    private fun LinearLayout.firstHandGuide() {
+        with(ui) {
+            for ((key, value) in listOf("目标" to "接近 21 点且不爆牌", "A" to "1 或 11 点", "J、Q、K" to "每张 10 点", "要牌" to "再拿一张", "停牌" to "保留当前点数")) {
+                rule(Palette.line)
+                expandTableArea(this@firstHandGuide, infoRow(key, value))
+            }
+        }
+    }
+
     fun view(): View = with(ui) {
         sidebar {
             if (stats.rounds == 0) {
                 put(section("暂无结算记录") {
                     put(text("完成一局后可查看余额走势、胜负结果和手牌点数。", 12f, Palette.muted, lines = 3))
                 })
+                firstHandGuide()
             } else {
-                put(balance(compact = metrics.wide))
+                expandTableArea(this, balance(compact = metrics.wide))
                 rule(Palette.line)
                 put(outcomes())
                 rule(Palette.line)
@@ -36,11 +46,12 @@ internal class BlackjackStatsPanel(
             put(outcomes())
             rule(Palette.line)
             if (stats.rounds > 0) {
-                put(balance())
+                expandTableArea(this, balance())
             } else {
                 put(section("筹码余额走势") {
                     put(text("首局结算后显示筹码变化。", 12f, Palette.muted, lines = 2))
                 })
+                firstHandGuide()
             }
         }
     }
@@ -51,6 +62,7 @@ internal class BlackjackStatsPanel(
                 put(section("暂无结算记录") {
                     put(text("结算后的手牌点数和筹码变动会显示在这里。", 12f, Palette.muted, lines = 3))
                 })
+                firstHandGuide()
             }
             for (round in rounds.asReversed().take(60)) {
                 val net = round.balanceAfter - round.balanceBefore
@@ -122,7 +134,7 @@ internal class BlackjackStatsPanel(
                 metrics.wide -> 30
                 else -> 100
             }
-            put(BlackjackBalanceChart(context, trend.balances), MATCH, chartHeight)
+            expandTableArea(this, BlackjackBalanceChart(context, trend.balances), chartHeight)
             if (!compact) {
                 gap(5)
                 put(row().apply {

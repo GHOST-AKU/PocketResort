@@ -45,9 +45,9 @@ internal class RewardsActivity : ResortActivity() {
         renderedAccount = account
         column().apply {
             put(header("贵宾礼遇中心", "REWARDS CLUB"), MATCH, if (metrics.short) 52 else 62)
-            rule(Palette.ink)
+            rule(LobbyPalette.ink)
             put(balanceBar(account), MATCH, if (metrics.short) 42 else 48)
-            rule(Palette.line)
+            rule(LobbyPalette.line)
             val nextScroll = bodyScroll(grid(account))
             val target = offsets[category.ordinal]
             if (target > 0) {
@@ -67,16 +67,22 @@ internal class RewardsActivity : ResortActivity() {
 
     private fun balanceBar(account: ChipSnapshot): View = with(ui) {
         row().apply {
-            setBackgroundColor(Palette.panel)
+            setBackgroundColor(LobbyPalette.panel)
             pad(metrics.gutter)
             flex(column().apply {
                 put(label("可用筹码", 9f))
                 gap(2)
-                put(text(chipAmount(account.balance), 18f, Palette.ink, bold = true, mono = true))
+                put(text(chipAmount(account.balance), 18f, LobbyPalette.ink, bold = true, mono = true))
             }, WRAP)
             gap(8)
+            if (account.hasCat) {
+                put(textButton("小满", { startActivity(android.content.Intent(context, CatRoomActivity::class.java)) }).apply {
+                    contentDescription = "小满的海湾窗台"
+                }, 58, 38)
+                gap(5)
+            }
             val count = account.redeemed.size
-            val title = if (count > 0) "我的礼遇 · $count" else "我的礼遇"
+            val title = if (metrics.narrow && account.hasCat) "收藏" else if (count > 0) "我的礼遇 · $count" else "我的礼遇"
             put(button(title, Glyph.LIST, small = true, action = ::showCollection).apply {
                 contentDescription = "我的礼遇"
             }, WRAP, 38)
@@ -85,28 +91,27 @@ internal class RewardsActivity : ResortActivity() {
 
     private fun grid(account: ChipSnapshot): View = with(ui) {
         val columns = when {
-            metrics.width >= 900 -> 4
-            metrics.width >= 570 -> 3
+            metrics.width >= 760 && metrics.wide -> 4
             else -> 2
         }
         val spacing = if (metrics.narrow) 9 else 14
         val tileWidth = (metrics.width - 2 * metrics.gutter - (columns - 1) * spacing) / columns
         val artHeight = (tileWidth * .80f).toInt().coerceIn(94, 214)
         column().apply {
-            setBackgroundColor(Palette.paper)
+            setBackgroundColor(LobbyPalette.paper)
             pad(metrics.gutter, if (metrics.compact) 9 else 14)
             val items = Reward.entries.filter { it.category == category }
             for ((rowIndex, group) in items.chunked(columns).withIndex()) {
                 if (rowIndex != 0) gap(spacing)
-                put(row().apply {
+                expandTableArea(this, row().apply {
                     gravity = Gravity.TOP
                     for (columnIndex in 0 until columns) {
-                        if (columnIndex != 0) gap(spacing)
+                        if (columnIndex != 0) cardGap(this, spacing)
                         val item = group.getOrNull(columnIndex)
                         if (item == null) {
-                            flex(View(context), WRAP)
+                            flex(View(context))
                         } else {
-                            flex(card(item, account, artHeight), WRAP)
+                            flex(card(item, account, artHeight))
                         }
                     }
                 })
@@ -120,25 +125,25 @@ internal class RewardsActivity : ResortActivity() {
         val price = "${chipAmount(reward.costCents)} 筹码"
         column().apply {
             press({ showReward(reward) }, "查看${reward.title}，$price",
-                fill = Palette.card, border = Palette.line, stroke = 1, radius = 8)
+                fill = LobbyPalette.card, border = LobbyPalette.line, stroke = 1, radius = 8)
             clipToOutline = true
-            put(illustration(reward), MATCH, artHeight)
+            expandTableArea(this, illustration(reward), artHeight)
             put(column().apply {
                 pad(if (metrics.narrow) 8 else 11, 8)
-                put(text(reward.title, 15f, Palette.ink, bold = true, lines = 2).apply {
+                put(text(reward.title, 15f, LobbyPalette.ink, bold = true, lines = 2).apply {
                     minHeight = dp(38)
                     gravity = Gravity.START or Gravity.TOP
                 })
                 gap(3)
-                put(text(reward.description, 12f, Palette.muted, lines = 3).apply {
+                put(text(reward.description, 12f, LobbyPalette.muted, lines = 3).apply {
                     minHeight = dp(48)
                     gravity = Gravity.START or Gravity.TOP
                 })
                 gap(6)
-                put(text(price, 13f, Palette.ink, bold = true, mono = true, lines = 2))
+                put(text(price, 13f, LobbyPalette.ink, bold = true, mono = true, lines = 2))
                 if (quantity > 0) {
                     gap(3)
-                    put(label("已兑换 ${quantityLabel(quantity)} 件", 9f, Palette.red))
+                    put(label("已兑换 ${quantityLabel(quantity)} 件", 9f, LobbyPalette.red))
                 }
                 gap(5)
                 put(button(if (affordable) "兑换" else "筹码不足", null, prominent = true, small = true,
@@ -168,7 +173,7 @@ internal class RewardsActivity : ResortActivity() {
                 pad(18, 10)
                 put(illustration(reward), MATCH, if (metrics.short) 87 else 137)
                 gap(12)
-                put(text(reward.description, 15f, Palette.ink, lines = 12))
+                put(text(reward.description, 15f, LobbyPalette.ink, lines = 12))
                 gap(11)
                 rule()
                 gap(9)
@@ -180,7 +185,7 @@ internal class RewardsActivity : ResortActivity() {
                     put(receiptLine("还差", reward.costCents - balance))
                 }
                 gap(8)
-                put(text("兑换物品将存入本机的虚拟收藏。", 11f, Palette.muted, lines = 2))
+                put(text("兑换物品将存入本机的虚拟收藏。", 11f, LobbyPalette.muted, lines = 2))
             }))
         if (affordable) {
             builder.setNegativeButton("取消", null)
@@ -194,9 +199,9 @@ internal class RewardsActivity : ResortActivity() {
 
     private fun receiptLine(title: String, cents: Long): View = with(ui) {
         row().apply {
-            flex(text(title, 13f, Palette.muted), WRAP)
+            flex(text(title, 13f, LobbyPalette.muted), WRAP)
             gap(6)
-            put(text("${chipAmount(cents)} 筹码", 14f, Palette.ink, bold = true, mono = true), WRAP, WRAP)
+            put(text("${chipAmount(cents)} 筹码", 14f, LobbyPalette.ink, bold = true, mono = true), WRAP, WRAP)
         }
     }
 
@@ -207,6 +212,7 @@ internal class RewardsActivity : ResortActivity() {
             RedemptionResult.TABLE_ACTIVE -> "请先离开当前牌桌，再兑换礼遇。"
             RedemptionResult.SAVE_FAILED -> "兑换未保存，请重试。"
         }
+        if (reward == Reward.CAT) welcomeCat()
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
         refresh()
     }
@@ -219,7 +225,7 @@ internal class RewardsActivity : ResortActivity() {
             .setView(bodyScroll(column().apply {
                 pad(16, 10)
                 if (owned.isEmpty()) {
-                    put(text("兑换的物品会出现在这里。", 14f, Palette.muted, lines = 3))
+                    put(text("兑换的物品会出现在这里。", 14f, LobbyPalette.muted, lines = 3))
                 }
                 for ((index, reward) in owned.withIndex()) {
                     if (index != 0) {
@@ -230,9 +236,9 @@ internal class RewardsActivity : ResortActivity() {
                     put(row().apply {
                         put(illustration(reward), 58, 48)
                         gap(10)
-                        flex(text(reward.title, 14f, Palette.ink, bold = true, lines = 2), WRAP)
+                        flex(text(reward.title, 14f, LobbyPalette.ink, bold = true, lines = 2), WRAP)
                         gap(5)
-                        put(text("×${quantityLabel(account.owned(reward))}", 13f, Palette.red,
+                        put(text("×${quantityLabel(account.owned(reward))}", 13f, LobbyPalette.red,
                             bold = true, mono = true), WRAP, WRAP)
                     })
                 }

@@ -117,10 +117,15 @@ internal abstract class ResortActivity : ChipSessionActivity() {
         }
     }
 
-    protected fun header(title: String, english: String, help: (() -> Unit)? = null): View = with(ui) {
+    protected fun header(
+        title: String,
+        english: String,
+        help: (() -> Unit)? = null,
+        back: () -> Unit = ::finish,
+    ): View = with(ui) {
         row().apply {
-            setBackgroundColor(Palette.paper)
-            put(backMark("返回", ::finish), if (metrics.wide) 26 else 32, if (metrics.short) 31 else 35)
+            setBackgroundColor(LobbyPalette.paper)
+            put(backMark("返回", back), if (metrics.wide) 26 else 32, if (metrics.short) 31 else 35)
             gap(if (metrics.wide) 12 else 9)
             flex(wordmark(title, english, metrics))
             help?.let { action ->
@@ -136,7 +141,7 @@ internal abstract class ResortActivity : ChipSessionActivity() {
 
 @Suppress("DEPRECATION")
 internal fun Activity.resortRoot(onResize: () -> Unit): FrameLayout = FrameLayout(this).apply {
-    setBackgroundColor(Palette.paper)
+    setBackgroundColor(LobbyPalette.paper)
     layoutDirection = View.LAYOUT_DIRECTION_LTR
     setOnApplyWindowInsetsListener { view, insets ->
         if (Build.VERSION.SDK_INT >= 30) {
@@ -154,8 +159,8 @@ internal fun Activity.resortRoot(onResize: () -> Unit): FrameLayout = FrameLayou
 
 @Suppress("DEPRECATION")
 internal fun Activity.configureResortWindow() {
-    window.statusBarColor = Palette.paper
-    window.navigationBarColor = Palette.paper
+    window.statusBarColor = LobbyPalette.paper
+    window.navigationBarColor = LobbyPalette.paper
     val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     if (Build.VERSION.SDK_INT >= 28) {
         window.attributes = window.attributes.apply {
@@ -180,6 +185,6 @@ internal fun Activity.configureResortWindow() {
         if (Build.VERSION.SDK_INT >= 26) flags = flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         if (landscape) flags = flags or View.SYSTEM_UI_FLAG_FULLSCREEN
         window.decorView.systemUiVisibility = flags
-        if (Build.VERSION.SDK_INT < 26) window.navigationBarColor = Palette.ink
+        if (Build.VERSION.SDK_INT < 26) window.navigationBarColor = LobbyPalette.ink
     }
 }

@@ -17,7 +17,10 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import app.swiss.baccarat.table.Palette
+import com.google.android.material.R as MaterialR
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.color.MaterialColors
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -52,6 +55,10 @@ internal fun index(number: Int) = number.toString().padStart(2, '0')
 
 internal class UiKit(val context: Context) {
     private val density = context.resources.displayMetrics.density
+    private val ink = MaterialColors.getColor(context, MaterialR.attr.colorOnSurface, LobbyPalette.ink)
+    private val muted = MaterialColors.getColor(context, MaterialR.attr.colorOnSurfaceVariant, LobbyPalette.muted)
+    private val divider = MaterialColors.getColor(context, R.attr.resortDividerColor, LobbyPalette.line)
+
     fun dp(value: Int) = if (value < 0) value else (value * density).roundToInt()
 
     fun column() = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -64,7 +71,7 @@ internal class UiKit(val context: Context) {
     fun text(
         content: String,
         size: Float,
-        color: Int = Palette.ink,
+        color: Int = ink,
         bold: Boolean = false,
         mono: Boolean = false,
         gravity: Int = Gravity.START,
@@ -82,7 +89,7 @@ internal class UiKit(val context: Context) {
         letterSpacing = spacing
     }
 
-    fun label(content: String, size: Float = 10f, color: Int = Palette.muted) =
+    fun label(content: String, size: Float = 10f, color: Int = muted) =
         text(content, size, color, bold = true, mono = true, spacing = 0.05f)
 
     fun View.pad(horizontal: Int, vertical: Int = 0) =
@@ -105,7 +112,7 @@ internal class UiKit(val context: Context) {
         else put(View(context), 1, size)
     }
 
-    fun LinearLayout.rule(color: Int = Palette.line) {
+    fun LinearLayout.rule(color: Int = divider) {
         val line = View(context).apply { setBackgroundColor(color) }
         if (orientation == LinearLayout.HORIZONTAL) put(line, 1, MATCH)
         else put(line, MATCH, 1)
@@ -128,7 +135,7 @@ internal class UiKit(val context: Context) {
         action: (() -> Unit)?,
         description: String? = null,
         fill: Int = Color.TRANSPARENT,
-        border: Int = Palette.line,
+        border: Int = divider,
         stroke: Int = 0,
         radius: Int = 0,
         light: Boolean = false,
@@ -148,7 +155,7 @@ internal class UiKit(val context: Context) {
         }
     }
 
-    fun icon(glyph: Glyph, color: Int = Palette.ink, size: Int = 20): View = FrameLayout(context).apply {
+    fun icon(glyph: Glyph, color: Int = ink, size: Int = 20): View = FrameLayout(context).apply {
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         addView(ImageView(context).apply {
             setImageResource(glyph.drawable)
@@ -209,7 +216,7 @@ internal class UiKit(val context: Context) {
     ): MaterialButton = actionButton(label, label, glyph,
         if (prominent) R.attr.resortFilledButtonStyle else R.attr.resortOutlineButtonStyle,
         if (prominent) 16f else if (small) 13f else 14f,
-        if (small) 6 else 9, if (small) 15 else 19, action)
+        if (small) 7 else 12, if (small) 15 else 19, action)
 
     private fun actionButton(
         label: String,
@@ -227,7 +234,6 @@ internal class UiKit(val context: Context) {
         minimumHeight = 0
         setPaddingRelative(dp(padding), 0, dp(padding), 0)
         setAllCaps(false)
-        typeface = Typeface.create("sans-serif", Typeface.BOLD)
         text = label
         textSize = size
         maxLines = 1

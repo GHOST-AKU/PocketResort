@@ -22,6 +22,7 @@ import java.util.Locale
 import app.swiss.baccarat.table.Palette
 
 internal class RouletteActivity : ResortActivity() {
+    override val catBusy get() = spinning
     private lateinit var local: ChipDenomination
     private lateinit var session: TableSession<RouletteState>
     private val game get() = session.state
@@ -122,7 +123,7 @@ internal class RouletteActivity : ResortActivity() {
                     } else {
                         put(overview)
                         gap(bodyInset)
-                        put(table)
+                        expandTableArea(this, table)
                     }
                 })
                 tableScroll = scroll
@@ -164,13 +165,13 @@ internal class RouletteActivity : ResortActivity() {
         column().apply {
             put(sidebarHeading("最近开奖", "${count(rounds.size)} 局", (::showHistory).takeIf { rounds.isNotEmpty() }))
             rule(Palette.line)
-            put(column().apply {
+            expandTableArea(this, column().apply {
                 pad(7, 8)
                 val marks = rounds.asReversed().map { round ->
                     val tone = RouletteRules.color(round.pocket)
                     TableMark(round.pocket.toString(), tone.ink, "${round.pocket}，${tone.title}")
                 }
-                put(tableRoad(marks, columns = 7, rows = 4, rowHeight = metrics.roadRowHeight))
+                expandTableArea(this, tableRoad(marks, columns = 7, rows = 4, rowHeight = metrics.roadRowHeight))
                 gap(9)
                 put(tableDistribution(colors.map { it.title }, colors.map { color ->
                     rounds.count { RouletteRules.color(it.pocket) == color }
@@ -185,7 +186,14 @@ internal class RouletteActivity : ResortActivity() {
             put(sidebarHeading("本局注单", "${chips(shown.staked)} 筹码"))
             rule(Palette.line)
             if (shown.pending.isEmpty()) {
-                put(text("点按号码或场外区域添加下注。", 12f, Palette.muted, lines = 2).apply { pad(9, 10) })
+                put(tableNote("点按号码或场外区域添加下注。"))
+                if (metrics.wide) {
+                    put(sidebarHeading("下注类型", "净赔率"))
+                    for ((odds, kinds) in RouletteKind.entries.groupBy { it.odds }.toSortedMap(reverseOrder())) {
+                        rule(Palette.line)
+                        expandTableArea(this, infoRow(kinds.joinToString(" · ") { it.title }, "$odds:1"))
+                    }
+                }
             }
             shown.pending.forEach { (bet, stake) ->
                 put(row().apply {

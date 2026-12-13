@@ -21,15 +21,15 @@ internal class ResortIllustration(context: Context, private val art: ResortArt) 
 
     override fun onDraw(canvas: Canvas) {
         val ground = when (art) {
-            ResortArt.CARDS, ResortArt.POKER -> Palette.red
-            ResortArt.TWENTY_ONE, ResortArt.SLOTS -> Palette.ink
-            ResortArt.WHEEL, ResortArt.DICE, ResortArt.NUMBERS, ResortArt.TICKET, ResortArt.GLASS -> Palette.panel
+            ResortArt.CARDS, ResortArt.POKER -> LobbyPalette.red
+            ResortArt.TWENTY_ONE, ResortArt.SLOTS -> LobbyPalette.ink
+            ResortArt.WHEEL, ResortArt.DICE, ResortArt.NUMBERS, ResortArt.TICKET, ResortArt.GLASS -> LobbyPalette.panel
         }
         canvas.drawColor(ground)
         val size = min(width / 288f, height / 220f)
         if (size <= 0) return
 
-        val rule = if (ground == Palette.panel) 0x26716a5c else 0x34fffdf8
+        val rule = if (ground == LobbyPalette.panel) 0x26716a5c else 0x34fffdf8
         paint.strokeWidth = 1f
         paint.color = rule
         val spacing = 20 * size
@@ -61,8 +61,8 @@ internal class ResortIllustration(context: Context, private val art: ResortArt) 
             ResortArt.WHEEL -> wheel(canvas)
             ResortArt.SLOTS -> reels(canvas)
             ResortArt.DICE -> {
-                die(canvas, -46f, -14f, -14f, 4, Palette.ink, Palette.card)
-                die(canvas, 42f, 17f, 13f, 5, Palette.red, Palette.card)
+                die(canvas, -46f, -14f, -14f, 4, LobbyPalette.ink, LobbyPalette.card)
+                die(canvas, 42f, 17f, 13f, 5, LobbyPalette.red, LobbyPalette.card)
             }
             ResortArt.POKER -> {
                 card(canvas, -57f, 10f, -18f, "J", true)
@@ -77,20 +77,20 @@ internal class ResortIllustration(context: Context, private val art: ResortArt) 
     }
 
     private fun numberTile(canvas: Canvas, ticket: Boolean) {
-        paint.color = Palette.card
+        paint.color = LobbyPalette.card
         canvas.drawRoundRect(-88f, -63f, 88f, 64f, 8f, 8f, paint)
-        paint.color = Palette.ink
+        paint.color = LobbyPalette.ink
         canvas.drawRect(-88f, -63f, 88f, -39f, paint)
-        paint.color = Palette.card
+        paint.color = LobbyPalette.card
         paint.typeface = mono
         paint.textAlign = Paint.Align.CENTER
         paint.textSize = 13f
         canvas.drawText(if (ticket) "DAILY DRAW" else "NUMBER DRAW", 0f, -46f, paint)
         for ((index, number) in listOf("0", "7", "4").withIndex()) {
             val x = -51f + index * 51
-            paint.color = if (index == 1) Palette.red else Palette.ink
+            paint.color = if (index == 1) LobbyPalette.red else LobbyPalette.ink
             canvas.drawRoundRect(x - 20f, -21f, x + 20f, 33f, 4f, 4f, paint)
-            paint.color = Palette.card
+            paint.color = LobbyPalette.card
             paint.textSize = 27f
             canvas.drawText(number, x, 15f, paint)
         }
@@ -110,16 +110,16 @@ internal class ResortIllustration(context: Context, private val art: ResortArt) 
             lineTo(-9f, 19f)
             close()
         }
-        paint.color = Palette.ink
+        paint.color = LobbyPalette.ink
         canvas.drawPath(silhouette, paint)
-        paint.color = Palette.red
+        paint.color = LobbyPalette.red
         canvas.drawPath(android.graphics.Path().apply {
             moveTo(-51f, -42f)
             lineTo(51f, -42f)
             lineTo(0f, 11f)
             close()
         }, paint)
-        paint.color = Palette.card
+        paint.color = LobbyPalette.card
         canvas.drawCircle(-15f, -28f, 5f, paint)
         canvas.drawCircle(8f, -22f, 3f, paint)
     }
@@ -129,17 +129,17 @@ internal class ResortIllustration(context: Context, private val art: ResortArt) 
         canvas.translate(x, y)
         canvas.rotate(angle)
         paint.style = Paint.Style.FILL
-        paint.color = Palette.ink
+        paint.color = LobbyPalette.ink
         canvas.drawRoundRect(-43f, -62f, 47f, 68f, 4f, 4f, paint)
-        paint.color = Palette.card
+        paint.color = LobbyPalette.card
         canvas.drawRoundRect(-45f, -65f, 45f, 65f, 4f, 4f, paint)
         paint.style = Paint.Style.STROKE
-        paint.color = Palette.ink
+        paint.color = LobbyPalette.ink
         paint.strokeWidth = 1.2f
         canvas.drawRoundRect(-45f, -65f, 45f, 65f, 4f, 4f, paint)
         paint.style = Paint.Style.FILL
         if (rank == null) {
-            paint.color = Palette.red
+            paint.color = LobbyPalette.red
             canvas.drawRect(-39f, -59f, 39f, 59f, paint)
             canvas.save()
             canvas.clipRect(-39f, -59f, 39f, 59f)
@@ -151,11 +151,11 @@ internal class ResortIllustration(context: Context, private val art: ResortArt) 
                 canvas.drawLine(o + 117f, -59f, o, 59f, paint)
             }
             canvas.restore()
-            diamond(canvas, 0f, 0f, 24f, Palette.card)
-            diamond(canvas, 0f, 0f, 20.5f, Palette.red)
-            diamond(canvas, 0f, 0f, 10f, Palette.card)
+            diamond(canvas, 0f, 0f, 24f, LobbyPalette.card)
+            diamond(canvas, 0f, 0f, 20.5f, LobbyPalette.red)
+            diamond(canvas, 0f, 0f, 10f, LobbyPalette.card)
         } else {
-            val color = if (red) Palette.red else Palette.ink
+            val color = if (red) LobbyPalette.red else LobbyPalette.ink
             paint.color = color
             paint.typeface = mono
             paint.textSize = 21f
@@ -185,54 +185,54 @@ internal class ResortIllustration(context: Context, private val art: ResortArt) 
 
     private fun wheel(canvas: Canvas) {
         paint.style = Paint.Style.FILL
-        paint.color = Palette.ink
+        paint.color = LobbyPalette.ink
         canvas.drawCircle(0f, 0f, 91f, paint)
-        paint.color = Palette.card
+        paint.color = LobbyPalette.card
         canvas.drawCircle(0f, 0f, 86f, paint)
         val slice = 360f / 37
         for (index in 0..36) {
             paint.color = when {
-                index == 0 -> Palette.green
-                index % 2 == 1 -> Palette.red
-                else -> Palette.ink
+                index == 0 -> LobbyPalette.green
+                index % 2 == 1 -> LobbyPalette.red
+                else -> LobbyPalette.ink
             }
             canvas.drawArc(-81f, -81f, 81f, 81f, -90f - slice / 2 + index * slice, slice + 0.1f, true, paint)
         }
-        paint.color = Palette.card
+        paint.color = LobbyPalette.card
         canvas.drawCircle(0f, 0f, 59f, paint)
-        paint.color = Palette.panel
+        paint.color = LobbyPalette.panel
         canvas.drawCircle(0f, 0f, 54f, paint)
         paint.style = Paint.Style.STROKE
-        paint.color = Palette.ink
+        paint.color = LobbyPalette.ink
         paint.strokeWidth = 1.4f
         canvas.drawCircle(0f, 0f, 38f, paint)
         canvas.drawCircle(0f, 0f, 49f, paint)
         paint.style = Paint.Style.FILL
-        diamond(canvas, 0f, 0f, 17f, Palette.red)
-        paint.color = Palette.card
+        diamond(canvas, 0f, 0f, 17f, LobbyPalette.red)
+        paint.color = LobbyPalette.card
         canvas.drawCircle(0f, -71f, 3.8f, paint)
     }
 
     private fun reels(canvas: Canvas) {
         paint.style = Paint.Style.FILL
-        paint.color = Palette.red
+        paint.color = LobbyPalette.red
         canvas.drawRoundRect(-117f, -61f, 117f, 61f, 5f, 5f, paint)
-        paint.color = Palette.ink
+        paint.color = LobbyPalette.ink
         canvas.drawRoundRect(-109f, -53f, 109f, 53f, 4f, 4f, paint)
         for (center in listOf(-72f, 0f, 72f)) {
-            paint.color = Palette.card
+            paint.color = LobbyPalette.card
             canvas.drawRoundRect(center - 31, -42f, center + 31, 42f, 3f, 3f, paint)
-            paint.color = Palette.grid
+            paint.color = LobbyPalette.grid
             paint.strokeWidth = 1f
             canvas.drawLine(center - 30, -28f, center + 30, -28f, paint)
             canvas.drawLine(center - 30, 28f, center + 30, 28f, paint)
-            paint.color = Palette.red
+            paint.color = LobbyPalette.red
             paint.typeface = mono
             paint.textAlign = Paint.Align.CENTER
             paint.textSize = 41f
             canvas.drawText("7", center, 15f, paint)
         }
-        paint.color = Palette.card
+        paint.color = LobbyPalette.card
         canvas.drawCircle(-16f, 72f, 3f, paint)
         canvas.drawCircle(0f, 72f, 3f, paint)
         canvas.drawCircle(16f, 72f, 3f, paint)

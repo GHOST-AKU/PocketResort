@@ -28,6 +28,8 @@ internal class MainActivity : ResortActivity() {
 
     override fun onResume() {
         super.onResume()
+        val collected = ChipAccount.collectFinds(this)
+        if (collected > 0) catLayer?.collected(collected)
         nextLotteryDraw = ChipAccount.syncLottery(this).account.lottery.nextPendingDraw
         if (root.childCount > 0) refresh()
         scheduleLobbyTick()
@@ -84,16 +86,16 @@ internal class MainActivity : ResortActivity() {
         restLabel = null
         column().apply {
             put(brandBar(inset), MATCH, if (compact) 55 else 72)
-            rule(Palette.ink)
+            rule(LobbyPalette.ink)
             if (rest > 0) {
-                put(text("游戏休息中 · ${countdown(rest)}", 13f, Palette.red, bold = true).apply {
+                put(text("游戏休息中 · ${countdown(rest)}", 13f, LobbyPalette.red, bold = true).apply {
                     pad(inset)
                     restLabel = this
                 }, MATCH, 30)
-                rule(Palette.line)
+                rule(LobbyPalette.line)
             }
             put(rewardsLink(inset), MATCH, if (metrics.compact) 40 else 46)
-            rule(Palette.line)
+            rule(LobbyPalette.line)
             flex(column().apply {
                 pad(inset, if (compact) 9 else 18)
                 flex(deck)
@@ -117,7 +119,7 @@ internal class MainActivity : ResortActivity() {
         row().apply {
             pad(inset)
             put(ImageView(context).apply {
-                setBackgroundColor(Palette.red)
+                setBackgroundColor(LobbyPalette.red)
                 setImageResource(R.drawable.ic_resort_foreground)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -127,15 +129,15 @@ internal class MainActivity : ResortActivity() {
                 gravity = Gravity.CENTER_VERTICAL
                 put(text("口袋度假村", if (metrics.compact) 23f else 29f, bold = true))
                 gap(2)
-                put(label("POCKET RESORT", if (metrics.compact) 8f else 10f, Palette.ink))
+                put(label("POCKET RESORT", if (metrics.compact) 8f else 10f, LobbyPalette.ink))
             })
             gap(7)
             put(column().apply {
                 gravity = Gravity.CENTER_VERTICAL or Gravity.END
-                put(text("统一筹码", 10f, Palette.muted, bold = true, gravity = Gravity.END))
+                put(text("统一筹码", 10f, LobbyPalette.muted, bold = true, gravity = Gravity.END))
                 gap(2)
                 put(text(chipAmount(ChipAccount.balance(context)), if (metrics.narrow) 14f else 17f,
-                    Palette.ink, bold = true, mono = true, gravity = Gravity.END), WRAP)
+                    LobbyPalette.ink, bold = true, mono = true, gravity = Gravity.END), WRAP)
             }, WRAP, MATCH)
             gap(3)
             put(iconButton(Glyph.SETTINGS, "全局设置", ::openSettings), 42, MATCH)
@@ -145,45 +147,45 @@ internal class MainActivity : ResortActivity() {
     private fun rewardsLink(inset: Int): View = with(ui) {
         row().apply {
             pad(inset)
-            put(icon(Glyph.CARDS, Palette.red, 18), 22, MATCH)
+            put(icon(Glyph.CARDS, LobbyPalette.red, 18), 22, MATCH)
             gap(7)
-            put(text("贵宾礼遇中心", 14f, Palette.ink, bold = true), WRAP, MATCH)
+            put(text("贵宾礼遇中心", 14f, LobbyPalette.ink, bold = true), WRAP, MATCH)
             gap(8)
             flex(label("REWARDS CLUB", 9f))
             put(icon(Glyph.NEXT, size = 18), 22, MATCH)
             press({ startActivity(Intent(this@MainActivity, RewardsActivity::class.java)) }, "贵宾礼遇中心",
-                fill = Palette.card)
+                fill = LobbyPalette.card)
         }
     }
 
     private fun roomCard(room: ResortRoom): View = with(ui) {
         val wide = metrics.wide
         val detail = column().apply {
-            setBackgroundColor(Palette.card)
+            setBackgroundColor(LobbyPalette.card)
             gravity = Gravity.CENTER_VERTICAL
             pad(if (metrics.compact) 13 else 19, if (metrics.compact) 7 else 13)
-            put(label(room.english, if (metrics.compact) 9f else 11f, Palette.red))
+            put(label(room.english, if (metrics.compact) 9f else 11f, LobbyPalette.red))
             gap(if (metrics.compact) 3 else 6)
             put(text(room.title, if (wide) 36f else if (metrics.compact) 25f else 35f, bold = true))
             gap(if (metrics.compact) 4 else 7)
-            put(text(room.summary, if (metrics.compact) 12f else 13f, Palette.muted, lines = 2))
+            put(text(room.summary, if (metrics.compact) 12f else 13f, LobbyPalette.muted, lines = 2))
         }
         val art = ResortIllustration(context, room.art)
         val card = if (wide) {
             row().apply {
                 flex(art, weight = 1.35f)
-                rule(Palette.ink)
+                rule(LobbyPalette.ink)
                 flex(detail)
             }
         } else {
             column().apply {
                 flex(art)
-                rule(Palette.ink)
+                rule(LobbyPalette.ink)
                 put(detail)
             }
         }
         FrameLayout(context).apply {
-            press({ open(room) }, "进入${room.title}", fill = Palette.ink)
+            press({ open(room) }, "进入${room.title}", fill = LobbyPalette.ink)
             setPadding(dp(1), dp(1), dp(1), dp(1))
             addView(card, FrameLayout.LayoutParams(MATCH, MATCH))
         }
@@ -199,10 +201,10 @@ internal class MainActivity : ResortActivity() {
                     put(column().apply {
                         flex(textButton(room.title) { select(index, if (index > selected) 1 else -1) }.apply {
                             isSelected = active
-                            if (active) setTextColor(Palette.red)
+                            if (active) setTextColor(LobbyPalette.red)
                         })
                         put(View(context).apply {
-                            setBackgroundColor(if (active) Palette.red else Palette.line)
+                            setBackgroundColor(if (active) LobbyPalette.red else LobbyPalette.line)
                         }, MATCH, 2)
                     }, tabWidth, MATCH)
                 }

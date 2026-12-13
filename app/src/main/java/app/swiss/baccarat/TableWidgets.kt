@@ -40,12 +40,18 @@ internal fun UiKit.tableSidebar(
     rule(Palette.ink)
     val pages = SwipeFrame(context) { direction ->
         (selected + direction).takeIf { it in tabs.indices }?.let(change)
-    }.apply { addView(content, FrameLayout.LayoutParams(MATCH, if (inline) WRAP else MATCH)) }
-    if (inline) put(pages) else flex(pages)
+    }.apply { addView(content, FrameLayout.LayoutParams(MATCH, MATCH)) }
+    if (inline) expandTableArea(this, pages) else flex(pages)
 }
 
 internal fun UiKit.expandTableArea(column: LinearLayout, child: View, preferredHeight: Int = WRAP) {
     column.addView(child, LinearLayout.LayoutParams(MATCH, dp(preferredHeight), 1f))
+}
+
+// In a wrap-content row with MATCH-height cards, even a 1dp-high spacer
+// can become the only child LinearLayout uses to decide the row height.
+internal fun UiKit.cardGap(row: LinearLayout, width: Int) {
+    row.addView(View(context), LinearLayout.LayoutParams(dp(width), MATCH))
 }
 
 internal val Metrics.roomyTable get() = wide && !compact
@@ -89,7 +95,7 @@ internal fun UiKit.tableRoad(marks: List<TableMark>, columns: Int, rows: Int, ro
     pad(1, 1)
     repeat(rows) { rowIndex ->
         if (rowIndex != 0) { gap(1) }
-        put(row().apply {
+        expandTableArea(this, row().apply {
             repeat(columns) { columnIndex ->
                 if (columnIndex != 0) { gap(1) }
                 val mark = marks.getOrNull(columnIndex * rows + rowIndex)
@@ -108,7 +114,7 @@ internal fun UiKit.tableRoad(marks: List<TableMark>, columns: Int, rows: Int, ro
                     }
                 })
             }
-        }, MATCH, rowHeight)
+        }, rowHeight)
     }
 }
 

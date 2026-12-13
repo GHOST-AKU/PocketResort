@@ -66,10 +66,10 @@ internal class VideoPokerActivity : ResortActivity() {
             val table = scrolling(column().apply {
                 setBackgroundColor(Palette.panel)
                 val hands = table(twoPanes)
-                if (metrics.roomyTable) expandTableArea(this, hands) else put(hands)
+                expandTableArea(this, hands)
                 if (!twoPanes) {
                     rule(Palette.ink)
-                    put(oddsSidebar(oddsOffset, inline = true))
+                    expandTableArea(this, oddsSidebar(oddsOffset, inline = true))
                 }
             }, tableOffset)
             tableScroll = table
@@ -148,13 +148,13 @@ internal class VideoPokerActivity : ResortActivity() {
                     }
                 })
             }
-            if (metrics.roomyTable) expandTableArea(this, cardArea) else put(cardArea)
+            expandTableArea(this, cardArea)
             put(tableResult(round))
         }
         column().apply {
             gravity = Gravity.CENTER_HORIZONTAL
             pad(tableInset, if (metrics.short) 6 else 9)
-            if (metrics.roomyTable) expandTableArea(this, surface) else put(surface)
+            expandTableArea(this, surface)
         }
     }
 
@@ -313,7 +313,7 @@ internal class VideoPokerActivity : ResortActivity() {
                     put(text(formatter.format(wager.toLong() * rank.multiplier), 11f, color, bold = winning,
                         mono = true, gravity = Gravity.END), 57, WRAP)
                 }
-                if (metrics.roomyTable) expandTableArea(this, entry) else put(entry)
+                expandTableArea(this, entry)
                 rule(Palette.line)
             }
             put(text("返还含本金。", 10f, Palette.muted).apply { pad(7, 5) })
@@ -338,7 +338,7 @@ internal class VideoPokerActivity : ResortActivity() {
                 put(sidebarHeading(if (game.inPlay) "当前牌型" else "结算牌型", rank.title))
                 rule(Palette.line)
                 round.cards.forEachIndexed { index, card ->
-                    put(row().apply {
+                    expandTableArea(this, row().apply {
                         pad(8, 5)
                         val color = if (card.isRed) Palette.red else Palette.ink
                         put(label((index + 1).toString().padStart(2, '0'), 10f), 27, WRAP)
@@ -357,7 +357,11 @@ internal class VideoPokerActivity : ResortActivity() {
                     pad(8, 6)
                 })
             } else {
-                put(text("发牌后可查看五张牌和保留状态。", 12f, Palette.muted, lines = 2).apply { pad(8, 8) })
+                put(tableNote("发牌后可查看五张牌和保留状态。"))
+                for ((action, detail) in listOf("发牌" to "从一副牌中抽五张", "保留" to "点按想留下的牌", "取消保留" to "再次点按已选牌", "换牌" to "替换未保留的牌", "结算" to "J 或以上对子起奖")) {
+                    rule(Palette.line)
+                    expandTableArea(this, infoRow(action, detail))
+                }
             }
         }
     }

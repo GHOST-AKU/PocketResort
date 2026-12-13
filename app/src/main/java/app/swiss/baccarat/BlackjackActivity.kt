@@ -179,9 +179,9 @@ internal class BlackjackActivity : ResortActivity() {
                 })
             } else {
                 flex(scrollHands(column().apply {
-                    put(dealerPanel().apply { setBackgroundColor(Palette.panel) })
+                    expandTableArea(this, dealerPanel().apply { setBackgroundColor(Palette.panel) })
                     rule(Palette.line)
-                    put(playerPanels().apply { setBackgroundColor(Palette.road) })
+                    expandTableArea(this, playerPanels().apply { setBackgroundColor(Palette.road) })
                 }))
             }
             rule(Palette.ink)
@@ -358,7 +358,7 @@ internal class BlackjackActivity : ResortActivity() {
                     gap(if (compact) 4 else 6)
                     put(captionView)
                 }
-                if (metrics.roomyTable && !split) expandTableArea(this, cardsAndCaption) else put(cardsAndCaption)
+                if (!split) expandTableArea(this, cardsAndCaption) else put(cardsAndCaption)
             } else {
                 put(row().apply {
                     flex(heading, WRAP)
@@ -377,12 +377,12 @@ internal class BlackjackActivity : ResortActivity() {
         metrics.wide -> {
             val laneWidth = ((metrics.width - 2) * 1.85f / 2.85f / 2f).toInt()
             val widthLimit = (laneWidth - 34) * 7 / 10
-            val heightLimit = metrics.height - gameHeaderHeight - 35 - actionHeight - 115
+            val heightLimit = metrics.height - gameHeaderHeight - 35 - actionHeight - 139
             val maximum = if (metrics.roomyTable) (metrics.height * .48f).toInt() else 152
             minOf(heightLimit.coerceIn(50, maximum), widthLimit)
         }
         metrics.short -> 66
-        else -> minOf(metrics.width * .38f, (metrics.height - 340) / 2f).toInt().coerceIn(76, 154)
+        else -> minOf(metrics.width * .56f, (metrics.height - 475) / 2f).toInt().coerceAtLeast(76)
     }
 
     private fun cardRail(cards: List<Card>, faceDown: Boolean, height: Int) = with(ui) {

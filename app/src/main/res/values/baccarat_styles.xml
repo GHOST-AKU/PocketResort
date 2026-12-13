@@ -26,6 +26,7 @@
         <item name="resortFilledButtonStyle">@style/Widget.Baccarat.Button</item>
         <item name="resortOutlineButtonStyle">@style/Widget.Baccarat.Button.Outlined</item>
         <item name="resortTextButtonStyle">@style/Widget.Baccarat.Button.Text</item>
+        <item name="resortDividerColor">#BFB8AB</item>
     </style>
 
     <style name="Widget.Baccarat.Button" parent="Widget.Material3.Button">

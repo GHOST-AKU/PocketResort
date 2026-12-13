@@ -18,6 +18,7 @@ import android.window.OnBackInvokedDispatcher
 import kotlin.math.roundToInt
 
 internal class BaccaratActivity : ChipSessionActivity() {
+    override val catBusy get() = screen != Screen.GAME || revealStep != null
     private enum class Page(val label: String, val english: String, val glyph: Glyph) {
         TABLE("牌桌", "TABLE", Glyph.CARDS),
         ROADS("路单", "ROADS", Glyph.ROAD),
