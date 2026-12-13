@@ -28,7 +28,9 @@ internal data class ChipSnapshot(
     val redeemed: Map<String, Long> = emptyMap(),
     val lottery: LotteryLedger = LotteryLedger(),
     val scratch: List<ScratchTicket> = emptyList(),
+    val cat: CatLedger = CatLedger(),
 ) {
+    val hasCat get() = owned(Reward.CAT) > 0
     fun owned(reward: Reward): Long = redeemed[reward.id] ?: 0L
 }
 
@@ -42,6 +44,27 @@ internal object ChipAccount {
 
     @Synchronized
     fun rewards(context: Context): ChipSnapshot = readAccount(context.applicationContext)
+
+    @Synchronized
+    fun recordFind(session: TableSession<*>, find: CatFind): Boolean {
+        if (active !== session) return false
+        val account = readVerifiedAccount(session.context) ?: return false
+        if (!account.hasCat || account.balance != session.balance) return false
+        val next = account.cat.withFind(find) ?: return false
+        if (next.pending > MAX_BALANCE - account.balance) return false
+        return writeAccount(session.context, account.copy(cat = next))
+    }
+
+    @Synchronized
+    fun collectFinds(context: Context): Long {
+        val app = context.applicationContext
+        if (active?.context === app) return 0L
+        val before = readVerifiedAccount(app) ?: return 0L
+        val pending = before.cat.pending
+        if (pending <= 0 || pending > MAX_BALANCE - before.balance) return 0L
+        val after = before.copy(balance = before.balance + pending, cat = before.cat.copy(pending = 0))
+        return if (writeAccount(app, after)) pending else 0L
+    }
 
     @Synchronized
     fun redeem(context: Context, reward: Reward): RedemptionResult {
@@ -109,40 +132,43 @@ internal object ChipAccount {
         app: Context, before: ChipSnapshot, now: Long, watchedDraw: Long?, draw: (Int) -> Int,
     ): LotterySnapshot {
         val change = before.lottery.advance(now, watchedDraw, draw)
-        if (change.ledger == before.lottery) return LotterySnapshot(before)
-        val balance = before.balance + change.paid
+        val ready = before.scratch.filter { it.complete && !it.settled }
+        if (change.ledger == before.lottery && ready.isEmpty()) return LotterySnapshot(before)
+        val balance = before.balance + change.paid + ready.sumOf { it.award }
         if (balance > MAX_BALANCE) return LotterySnapshot(before, saved = false)
-        val after = before.copy(balance = balance, lottery = change.ledger)
+        val scratch = if (ready.isEmpty()) before.scratch else before.scratch.map {
+            if (it.complete && !it.settled) it.copy(settled = true) else it
+        }
+        val after = before.copy(balance = balance, lottery = change.ledger, scratch = scratch)
         return if (writeAccount(app, after)) LotterySnapshot(after) else LotterySnapshot(before, saved = false)
     }
 
     @Synchronized
-    fun buyScratch(context: Context, id: String): ScratchChange {
-        require(id.isNotEmpty() && id.length <= 64)
+    fun buyScratch(context: Context, id: String, kind: ScratchKind, route: ScratchRoute? = null): ScratchChange {
+        require(id.isNotEmpty() && id.length <= 64 && kind != ScratchKind.LEGACY)
         val app = context.applicationContext
         val before = readAccount(app)
         before.scratch.firstOrNull { it.id == id }?.let { return ScratchChange(ScratchStatus.OK, it) }
         if (active?.context === app) return ScratchChange(ScratchStatus.TABLE_ACTIVE)
         if (LoungeStore.remainingMillis(app) > 0) return ScratchChange(ScratchStatus.RESTING)
         before.scratch.firstOrNull { !it.complete }?.let { return ScratchChange(ScratchStatus.OPEN_TICKET, it) }
-        if (before.balance < ScratchRules.PRICE) return ScratchChange(ScratchStatus.INSUFFICIENT)
-        val ticket = ScratchRules.newTicket(id, System.currentTimeMillis())
-        val after = before.copy(balance = before.balance - ScratchRules.PRICE, scratch = listOf(ticket) + before.scratch)
+        if (before.balance < kind.price) return ScratchChange(ScratchStatus.INSUFFICIENT)
+        val ticket = ScratchRules.newTicket(id, System.currentTimeMillis(), kind, route)
+        val after = before.copy(balance = before.balance - ticket.price, scratch = listOf(ticket) + before.scratch)
         return if (writeAccount(app, after)) ScratchChange(ScratchStatus.OK, ticket) else ScratchChange(ScratchStatus.SAVE_FAILED)
     }
 
     @Synchronized
-    fun revealScratch(context: Context, id: String, cells: Int): ScratchChange {
-        require(cells in 1..ScratchRules.ALL)
+    fun revealScratch(context: Context, id: String, stroke: List<Long>): ScratchChange {
         val app = context.applicationContext
         val before = readAccount(app)
         val ticket = before.scratch.firstOrNull { it.id == id } ?: return ScratchChange(ScratchStatus.SAVE_FAILED)
-        val revealed = ticket.revealed or cells
-        if (ticket.revealed == revealed) return ScratchChange(ScratchStatus.OK, ticket)
-        if (active?.context === app) return ScratchChange(ScratchStatus.TABLE_ACTIVE)
-        val next = ticket.copy(revealed = revealed)
-        val balance = before.balance + next.payout
-        if (balance > MAX_BALANCE) return ScratchChange(ScratchStatus.SAVE_FAILED)
+        val scratched = ticket.withStroke(stroke)
+        val credit = scratched.complete && !scratched.settled &&
+            active?.context !== app && before.balance + scratched.award <= MAX_BALANCE
+        val next = if (credit) scratched.copy(settled = true) else scratched
+        if (next == ticket) return ScratchChange(ScratchStatus.OK, ticket)
+        val balance = before.balance + if (credit) next.award else 0L
         val after = before.copy(balance = balance, scratch = before.scratch.map { if (it.id == id) next else it })
         return if (writeAccount(app, after)) ScratchChange(ScratchStatus.OK, next) else ScratchChange(ScratchStatus.SAVE_FAILED)
     }
@@ -175,6 +201,9 @@ internal object ChipAccount {
             @Suppress("UNCHECKED_CAST")
             return previous as TableSession<S>
         }
+        // A different table supersedes the old snapshot. Resuming above never collects.
+        active = null
+        collectFinds(app)
         val balance = syncLottery(app).account.balance
         return TableSession(app, room, UUID.randomUUID().toString(), create(balance), balance, settledBalance, atDrinkBreak)
             .also { active = it }
@@ -219,6 +248,17 @@ internal object ChipAccount {
 
     private fun wallet(context: Context) = AtomicFile(File(context.filesDir, "chip_account_v1"))
 
+    // A failed read must never turn a receipt into a fresh starting balance.
+    // In particular, a transient I/O error must not make a gift overwrite a wallet.
+    private fun readVerifiedAccount(context: Context): ChipSnapshot? = try {
+        readSnapshot(wallet(context))
+    } catch (_: FileNotFoundException) {
+        val initial = ChipSnapshot(LegacyChipBalances.merged(context))
+        initial.takeIf { writeAccount(context, it) }
+    } catch (_: IOException) {
+        null
+    }
+
     private fun readAccount(context: Context): ChipSnapshot {
         return try {
             readSnapshot(wallet(context))
@@ -241,7 +281,7 @@ internal object ChipAccount {
                 if (quantity <= 0 || put(id, quantity) != null) throw IOException("Invalid reward quantity")
             }
         }
-        ChipSnapshot(balance, redeemed, input.readLotteryLedger(), input.readScratchTickets())
+        ChipSnapshot(balance, redeemed, input.readLotteryLedger(), input.readScratchTickets(), input.readCatLedger())
     }
 
     private fun writeAccount(context: Context, account: ChipSnapshot): Boolean {
@@ -261,6 +301,7 @@ internal object ChipAccount {
             }
             output.writeLotteryLedger(account.lottery)
             output.writeScratchTickets(account.scratch)
+            output.writeCatLedger(account.cat)
             file.finishWrite(stream)
             readSnapshot(file) == account
         } catch (_: IOException) {
@@ -280,6 +321,7 @@ internal class TableSession<S : Any>(
     val settledBalance: (S) -> Long,
     private val atDrinkBreak: (S) -> Boolean,
 ) {
+    val catVisits by lazy { CatVisits() }
     private var completedRounds = 0L
 
     fun nextRoundSequence() = ++completedRounds
@@ -344,9 +386,41 @@ internal abstract class ChipSessionActivity : Activity() {
         startActivity(Intent(this, LoungeActivity::class.java).putExtra(LoungeActivity.TABLE_SESSION, current.id))
     }
 
+    internal open val catBusy get() = false
+    internal var catLayer: CatLayer? = null
+        private set
+
+    protected fun welcomeCat() {
+        if (catLayer != null || isFinishing || this is SettingsActivity || !ChipAccount.rewards(this).hasCat) return
+        val content = findViewById<android.view.ViewGroup>(android.R.id.content) ?: return
+        catLayer = CatLayer(this, content).also { it.install() }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        catLayer?.focus(hasFocus)
+    }
+
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        catLayer?.watch(event)
+        return super.dispatchTouchEvent(event)
+    }
+
+    override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
+        catLayer?.watch(event)
+        return super.dispatchGenericMotionEvent(event)
+    }
+
+    override fun onPause() {
+        catLayer?.uninstall()
+        catLayer = null
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
         chipSession?.let { if (!ChipAccount.isCurrent(it) || LoungeStore.remainingMillis(this) > 0) finish() }
+        welcomeCat()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

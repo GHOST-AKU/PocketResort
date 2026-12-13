@@ -14,23 +14,23 @@ internal class SettingsActivity : ResortActivity() {
     override fun createScreen(): View = with(ui) {
         column().apply {
             put(header("全局设置", "PREFERENCES"), MATCH, if (metrics.short) 48 else 62)
-            rule(Palette.ink)
+            rule(LobbyPalette.ink)
             val options = panel()
             val records = maintenance()
             if (metrics.wide) {
                 flex(bodyScroll(row().apply {
                     gravity = Gravity.TOP
                     pad(metrics.gutter, 15)
-                    flex(options, WRAP)
+                    flex(options)
                     gap(26)
-                    flex(records, WRAP)
+                    flex(records)
                 }))
             } else {
                 flex(bodyScroll(column().apply {
                     pad(metrics.gutter, 15)
-                    put(options)
+                    expandTableArea(this, options)
                     gap(24)
-                    put(records)
+                    expandTableArea(this, records)
                 }))
             }
         }
@@ -40,19 +40,27 @@ internal class SettingsActivity : ResortActivity() {
         column().apply {
             put(text("显示与反馈", 18f, bold = true))
             gap(10)
-            rule(Palette.ink)
-            put(toggle("游戏动效", "逐张翻牌、转盘、转轴和骰子动画", preferences.motion) { preferences.motion = it }, MATCH, 64)
+            rule(LobbyPalette.ink)
+            expandTableArea(this, toggle("游戏动效", "逐张翻牌、转盘、转轴和骰子动画", preferences.motion) { preferences.motion = it }, 64)
             rule()
-            put(toggle("触感反馈", "下注和操作时使用系统触感", preferences.haptics) { preferences.haptics = it }, MATCH, 64)
+            expandTableArea(this, toggle("触感反馈", "下注和操作时使用系统触感", preferences.haptics) { preferences.haptics = it }, 64)
             rule()
-            put(toggle("宽屏双栏", "空间充足时并排显示牌桌和控制区", preferences.twoPanes) {
+            expandTableArea(this, toggle("宽屏双栏", "空间充足时并排显示牌桌和控制区", preferences.twoPanes) {
                 preferences.twoPanes = it
-            }, MATCH, 64)
+            }, 64)
             rule()
-            put(toggle("桌边赠饮", "每局结算后有机会收到酒廊饮品", preferences.tableDrinks) {
+            expandTableArea(this, toggle("桌边赠饮", "每局结算后有机会收到酒廊饮品", preferences.tableDrinks) {
                 preferences.tableDrinks = it
-            }, MATCH, 64)
-            rule(Palette.ink)
+            }, 64)
+            rule()
+            expandTableArea(this, toggle("显示小满", "兑换吉祥物后出场。隐藏不影响拾取和入账", preferences.showCat) {
+                preferences.showCat = it
+            }, 64)
+            rule()
+            expandTableArea(this, toggle("猫猫动效", "关闭后静止陪伴，保留赠礼文字提示", preferences.catMotion) {
+                preferences.catMotion = it
+            }, 64)
+            rule(LobbyPalette.ink)
         }
     }
 
@@ -62,7 +70,7 @@ internal class SettingsActivity : ResortActivity() {
                 gravity = Gravity.CENTER_VERTICAL
                 put(text(title, 15f, bold = true))
                 gap(3)
-                put(text(detail, 12f, Palette.muted, lines = 2))
+                put(text(detail, 12f, LobbyPalette.muted, lines = 2))
             }, MATCH)
             gap(10)
             put(MaterialSwitch(context).apply {
@@ -77,9 +85,9 @@ internal class SettingsActivity : ResortActivity() {
         column().apply {
             put(text("统一筹码账户", 18f, bold = true))
             gap(6)
-            put(text(chipAmount(ChipAccount.balance(context)), 27f, Palette.red, bold = true, mono = true))
+            expandTableArea(this, text(chipAmount(ChipAccount.balance(context)), 27f, LobbyPalette.red, bold = true, mono = true))
             gap(6)
-            put(text("所有牌桌共享余额。返回大厅清除本桌进度，未结算的下注会退回。", 13f, Palette.muted, lines = 3))
+            expandTableArea(this, text("所有牌桌共享余额。返回大厅清除本桌进度，未结算的下注会退回。", 13f, LobbyPalette.muted, lines = 3))
             gap(11)
             put(button("恢复 10,000 筹码", null, small = true, action = ::confirmReset), MATCH, 44)
             gap(15)

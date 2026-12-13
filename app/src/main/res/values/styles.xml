@@ -3,6 +3,7 @@
     <attr name="resortFilledButtonStyle" format="reference" />
     <attr name="resortOutlineButtonStyle" format="reference" />
     <attr name="resortTextButtonStyle" format="reference" />
+    <attr name="resortDividerColor" format="color" />
 
     <style name="ResortTheme" parent="Theme.Material3.Light.NoActionBar">
         <item name="android:fontFamily">sans-serif</item>
@@ -32,6 +33,7 @@
         <item name="resortFilledButtonStyle">@style/Widget.Resort.Button</item>
         <item name="resortOutlineButtonStyle">@style/Widget.Resort.Button.Outlined</item>
         <item name="resortTextButtonStyle">@style/Widget.Resort.Button.Text</item>
+        <item name="resortDividerColor">#B9B9B8</item>
     </style>
 
     <style name="ShapeAppearance.Resort.Square" parent="">
@@ -39,29 +41,17 @@
         <item name="cornerSize">3dp</item>
     </style>
 
-    <style name="Widget.Resort.Button" parent="Widget.Material3.Button">
-        <item name="android:insetLeft">0dp</item>
-        <item name="android:insetRight">0dp</item>
-        <item name="android:insetTop">2dp</item>
-        <item name="android:insetBottom">2dp</item>
+    <style name="Widget.Resort.Button" parent="Widget.Baccarat.Button">
         <item name="cornerRadius">3dp</item>
     </style>
 
-    <style name="Widget.Resort.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
-        <item name="android:insetLeft">0dp</item>
-        <item name="android:insetRight">0dp</item>
-        <item name="android:insetTop">2dp</item>
-        <item name="android:insetBottom">2dp</item>
+    <style name="Widget.Resort.Button.Outlined" parent="Widget.Baccarat.Button.Outlined">
         <item name="cornerRadius">3dp</item>
         <item name="android:textColor">@color/resort_action_text</item>
         <item name="iconTint">@color/resort_action_text</item>
     </style>
 
-    <style name="Widget.Resort.Button.Text" parent="Widget.Material3.Button.TextButton">
-        <item name="android:insetLeft">0dp</item>
-        <item name="android:insetRight">0dp</item>
-        <item name="android:insetTop">2dp</item>
-        <item name="android:insetBottom">2dp</item>
+    <style name="Widget.Resort.Button.Text" parent="Widget.Baccarat.Button.Text">
         <item name="cornerRadius">3dp</item>
         <item name="android:textColor">@color/resort_action_text</item>
         <item name="iconTint">@color/resort_action_text</item>

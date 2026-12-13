@@ -26,7 +26,7 @@ internal enum class Reward(
     BANKRUPTCY("bankruptcy", RewardCategory.SOUVENIRS, "一份破产纪念证书", 10L, R.drawable.reward_bankruptcy,
         "盖了章的重新开始。证书只记你曾经跌倒，签发日期留给站起来的那天。"),
     CAT("cat", RewardCategory.SOUVENIRS, "一只赌场吉祥物猫猫", 888L, R.drawable.reward_cat,
-        "领养协议只有一条：沙发归它。它不懂概率，但对每一次开罐都有充分的信心。"),
+        "领养协议只有一条，沙发归小满。它会来桌边找你，偶尔还会叼回几枚筹码。"),
     DEGREE("degree", RewardCategory.SOUVENIRS, "一张经济学学位证书", 5_000L, R.drawable.reward_degree,
         "毕业课题是沉没成本。典礼很短，离场时忘了拿证书，就算完成了附加题。"),
     CROWN("crown", RewardCategory.SOUVENIRS, "一顶纯金皇冠", 888_888L, R.drawable.reward_crown,

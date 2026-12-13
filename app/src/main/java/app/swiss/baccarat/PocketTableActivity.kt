@@ -187,15 +187,16 @@ internal fun UiKit.tableNote(content: String, size: Float = 12f): View =
 
 internal fun UiKit.resultRow(title: String, net: Long) = infoRow(title, signedAmount(net), if (net < 0) Palette.red else Palette.ink)
 
-internal fun UiKit.numberGrid(items: List<View>, columns: Int, cellHeight: Int, spacing: Int = 3): LinearLayout =
+internal fun UiKit.numberGrid(items: List<View>, columns: Int, cellHeight: Int, spacing: Int = 3, fill: Boolean = false): LinearLayout =
     column().apply {
         items.chunked(columns).forEachIndexed { rowIndex, section ->
             if (rowIndex > 0) gap(spacing)
-            put(row().apply {
+            val line = row().apply {
                 for (index in 0 until columns) {
                     if (index > 0) gap(spacing)
                     flex(section.getOrNull(index) ?: View(context))
                 }
-            }, MATCH, cellHeight)
+            }
+            if (fill) expandTableArea(this, line, cellHeight) else put(line, MATCH, cellHeight)
         }
     }

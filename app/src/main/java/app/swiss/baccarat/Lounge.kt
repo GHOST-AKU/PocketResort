@@ -24,6 +24,7 @@ internal data class DrinkRecord(
     val source: DrinkSource,
     val createdAt: Long,
     val consumed: Boolean = false,
+    val guest: GuestOrder? = null,
 )
 
 internal data class RestClock(val wall: Long, val elapsed: Long, val boot: Int?)
@@ -61,13 +62,13 @@ internal object LoungeStore {
         add(context, menu.title, menu.recipe, DrinkSource.ORDER)
 
     @Synchronized
-    fun mix(context: Context, title: String, recipe: DrinkRecipe): DrinkRecord? =
-        add(context, title.trim().ifBlank { "自调饮品" }, recipe, DrinkSource.MIX)
+    fun mix(context: Context, title: String, recipe: DrinkRecipe, guest: GuestOrder? = null): DrinkRecord? =
+        add(context, title.trim().ifBlank { "自调饮品" }, recipe, DrinkSource.MIX, guest)
 
-    private fun add(context: Context, title: String, recipe: DrinkRecipe, source: DrinkSource): DrinkRecord? {
+    private fun add(context: Context, title: String, recipe: DrinkRecipe, source: DrinkSource, guest: GuestOrder? = null): DrinkRecord? {
         val file = storage(context)
         val before = readLedger(file)
-        val record = DrinkRecord(UUID.randomUUID().toString(), title, recipe, source, System.currentTimeMillis())
+        val record = DrinkRecord(UUID.randomUUID().toString(), title, recipe, source, System.currentTimeMillis(), guest = guest)
         return record.takeIf { writeLedger(file, before.copy(records = listOf(record) + before.records)) }
     }
 
@@ -139,16 +140,9 @@ internal object LoungeStore {
                 runCatching {
                     DrinkRecord(
                         item.getString("id"), item.getString("title"),
-                        DrinkRecipe(
-                            DrinkCup.valueOf(item.getString("cup")),
-                            DrinkBase.valueOf(item.getString("base")),
-                            DrinkFlavor.valueOf(item.getString("flavor")),
-                            DrinkEffect.valueOf(item.getString("effect")),
-                            DrinkIce.valueOf(item.optString("ice", DrinkIce.CUBES.name)),
-                            DrinkGarnish.valueOf(item.optString("garnish", DrinkGarnish.NONE.name)),
-                            DrinkMixer.valueOf(item.optString("mixer", DrinkMixer.NONE.name)),
-                        ),
+                        item.recipe(),
                         DrinkSource.valueOf(item.getString("source")), item.getLong("created"), item.optBoolean("consumed"),
+                        GuestOrder.entries.firstOrNull { it.name == item.optString("guest") },
                     )
                 }.getOrNull()?.let(::add)
             }
@@ -164,10 +158,7 @@ internal object LoungeStore {
         for (drink in ledger.records) {
             array.put(JSONObject()
                 .put("id", drink.id).put("title", drink.title)
-                .put("cup", drink.recipe.cup.name).put("base", drink.recipe.base.name)
-                .put("flavor", drink.recipe.flavor.name).put("effect", drink.recipe.effect.name)
-                .put("ice", drink.recipe.ice.name).put("garnish", drink.recipe.garnish.name)
-                .put("mixer", drink.recipe.mixer.name)
+                .withRecipe(drink.recipe).put("guest", drink.guest?.name)
                 .put("source", drink.source.name).put("created", drink.createdAt).put("consumed", drink.consumed))
         }
         val rest = ledger.rest?.let {
@@ -198,4 +189,26 @@ internal object LoungeStore {
 internal fun countdown(millis: Long): String {
     val seconds = (millis.coerceAtLeast(0L) + 999) / 1_000
     return String.format(Locale.ROOT, "%02d:%02d:%02d", seconds / 3_600, seconds / 60 % 60, seconds % 60)
+}
+
+internal fun JSONObject.withRecipe(r: DrinkRecipe): JSONObject =
+    put("cup", r.cup.name).put("base", r.base.name).put("flavor", r.flavor.name)
+        .put("effect", r.effect.name).put("ice", r.ice.name).put("garnish", r.garnish.name)
+        .put("mixer", r.mixer.name).put("method", r.method.name)
+        .put("baseMl", r.baseMl).put("flavorMl", r.flavorMl).put("mixerMl", r.mixerMl)
+
+internal fun JSONObject.recipe(): DrinkRecipe {
+    val initial = DrinkRecipe(
+        DrinkCup.valueOf(getString("cup")), DrinkBase.valueOf(getString("base")),
+        DrinkFlavor.valueOf(getString("flavor")), DrinkEffect.valueOf(getString("effect")),
+        DrinkIce.valueOf(optString("ice", DrinkIce.CUBES.name)),
+        DrinkGarnish.valueOf(optString("garnish", DrinkGarnish.NONE.name)),
+        DrinkMixer.valueOf(optString("mixer", DrinkMixer.NONE.name)),
+    )
+    return initial.copy(
+        method = initial.methods.firstOrNull { it.name == optString("method") } ?: initial.method,
+        baseMl = optInt("baseMl", initial.baseMl).coerceIn(5, 120),
+        flavorMl = optInt("flavorMl", initial.flavorMl).coerceIn(5, 40),
+        mixerMl = optInt("mixerMl", initial.mixerMl).coerceIn(5, 120),
+    )
 }

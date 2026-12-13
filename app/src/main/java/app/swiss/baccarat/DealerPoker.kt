@@ -21,6 +21,48 @@ internal data class ThreePokerResult(
     val net get() = anteNet + playNet + pairNet + bonus
 }
 
+internal enum class ThreePokerComparison(val title: String, val anteMultiplier: Int, val playMultiplier: Int) {
+    NOT_QUALIFIED("庄家未达 Q 高", 1, 0),
+    PLAYER_WINS("玩家胜", 1, 1),
+    TIE("平手 · 返本", 0, 0),
+    DEALER_WINS("庄家胜", -1, -1);
+
+    fun settlement(ante: Long, pairPlus: Long, kind: ThreeCardKind) = ThreePokerResult(
+        title, false, ante * anteMultiplier, ante * playMultiplier,
+        kind.pairPlusNet(pairPlus), ante * kind.anteBonus,
+    )
+}
+
+private fun ThreeCardKind.pairPlusNet(wager: Long) =
+    wager * if (pairPlusProfit == 0) -1 else pairPlusProfit
+
+internal object ThreePokerRules {
+    private val deck = (0..3).flatMap { suit -> (1..13).map { rank -> Card(rank, suit) } }
+
+    fun compare(player: ThreeCardScore, dealer: ThreeCardScore): ThreePokerComparison = when {
+        !dealer.qualifies -> ThreePokerComparison.NOT_QUALIFIED
+        player > dealer -> ThreePokerComparison.PLAYER_WINS
+        player < dealer -> ThreePokerComparison.DEALER_WINS
+        else -> ThreePokerComparison.TIE
+    }
+
+    fun dealerCounts(playerCards: List<Card>): Map<ThreePokerComparison, Int> {
+        val player = PokerHands.three(playerCards)
+        val remaining = deck.filterNot { it in playerCards }
+        val counts = IntArray(ThreePokerComparison.entries.size)
+        for (first in 0 until remaining.size - 2) {
+            if (Thread.currentThread().isInterrupted) throw InterruptedException()
+            for (second in first + 1 until remaining.lastIndex) {
+                for (third in second + 1 until remaining.size) {
+                    val dealer = PokerHands.three(listOf(remaining[first], remaining[second], remaining[third]))
+                    counts[compare(player, dealer).ordinal]++
+                }
+            }
+        }
+        return ThreePokerComparison.entries.associateWith { counts[it.ordinal] }
+    }
+}
+
 internal data class ThreePokerBet(val chip: Long, val side: Boolean)
 
 internal data class ThreePokerState(
@@ -74,24 +116,8 @@ internal data class ThreePokerState(
     private fun settle(): ThreePokerState {
         val active = checkNotNull(hand)
         val player = active.playerScore
-        val dealer = active.dealerScore
-        val qualification = dealer.qualifies
-        val order = player.compareTo(dealer).coerceIn(-1, 1)
-        val title = when {
-            ante == 0L -> "对子副注结算"
-            !qualification -> "庄家未达 Q 高"
-            order > 0 -> "玩家胜"
-            order < 0 -> "庄家胜"
-            else -> "平手 · 返本"
-        }
-        return complete(ThreePokerResult(
-            title = title,
-            folded = false,
-            anteNet = ante * if (qualification) order else 1,
-            playNet = if (qualification) ante * order else 0,
-            pairNet = pairPlus * if (player.kind.pairPlusProfit > 0) player.kind.pairPlusProfit else -1,
-            bonus = ante * player.kind.anteBonus,
-        ))
+        if (ante == 0L) return complete(ThreePokerResult("对子副注结算", false, 0, 0, player.kind.pairPlusNet(pairPlus), 0))
+        return complete(ThreePokerRules.compare(player, active.dealerScore).settlement(ante, pairPlus, player.kind))
     }
 
     private fun complete(next: ThreePokerResult) = copy(balance = balance + next.net, rounds = rounds + 1, result = next)
@@ -121,27 +147,27 @@ internal object PaiGow {
         return PaiSplit(selected, cards.filterIndexed { index, _ -> index !in selected }, selected.sorted().map(cards::get))
     }
 
-    fun recommend(cards: List<Card>, favorHigh: Boolean = false): PaiSplit {
+    fun legalSplits(cards: List<Card>): List<PaiSplit> = buildList {
         require(cards.size == 7 && cards.toSet().size == 7)
-        var best: PaiSplit? = null
         for (first in cards.indices) for (second in first + 1 until cards.size) {
             val choice = checkNotNull(split(cards, setOf(first, second)))
-            if (!choice.legal) continue
-            val current = best
-            if (current == null) {
-                best = choice
-            } else {
-                val low = choice.lowScore.compareTo(current.lowScore)
-                val high = choice.highScore.compareTo(current.highScore)
-                val order = if (favorHigh) high.takeIf { it != 0 } ?: low else low.takeIf { it != 0 } ?: high
-                if (order > 0) best = choice
-            }
+            if (choice.legal) add(choice)
         }
-        return checkNotNull(best)
     }
+
+    fun bestSplit(splits: List<PaiSplit>, favorHigh: Boolean = false): PaiSplit =
+        splits.maxWith { first, second ->
+            val low = first.lowScore.compareTo(second.lowScore)
+            val high = first.highScore.compareTo(second.highScore)
+            if (favorHigh) high.takeIf { it != 0 } ?: low else low.takeIf { it != 0 } ?: high
+        }
+
+    fun recommend(cards: List<Card>, favorHigh: Boolean = false): PaiSplit = bestSplit(legalSplits(cards), favorHigh)
 }
 
-internal data class PaiGowHand(val player: List<Card>, val dealer: List<Card>, val wager: Long)
+internal data class PaiGowHand(val player: List<Card>, val dealer: List<Card>, val wager: Long) {
+    val legalChoices by lazy { PaiGow.legalSplits(player) }
+}
 
 internal data class PaiGowResult(val player: PaiSplit, val dealer: PaiSplit, val wager: Long) {
     val highOrder = player.highScore.compareTo(dealer.highScore)
@@ -188,7 +214,12 @@ internal data class PaiGowState(
     }
 
     fun suggest(favorHigh: Boolean = false): PaiGowState? =
-        if (inPlay) copy(selected = PaiGow.recommend(checkNotNull(hand).player, favorHigh).lowIndices) else null
+        if (inPlay) copy(selected = PaiGow.bestSplit(checkNotNull(hand).legalChoices, favorHigh).lowIndices) else null
+
+    fun useSplit(selection: Set<Int>): PaiGowState? {
+        val active = hand?.takeIf { inPlay } ?: return null
+        return active.legalChoices.firstOrNull { it.lowIndices == selection }?.let { copy(selected = it.lowIndices) }
+    }
 
     fun clearSplit(): PaiGowState? = if (inPlay && selected.isNotEmpty()) copy(selected = emptySet()) else null
 

@@ -10,6 +10,7 @@ import java.util.Locale
 import app.swiss.baccarat.table.Palette
 
 internal class KenoActivity : PocketTableActivity<KenoState>() {
+    override val catBusy get() = revealCount != null
     override val titleText = "基诺"
     override val englishTitle = "KENO"
     override val detailTitle = "返还与票根"
@@ -91,14 +92,14 @@ internal class KenoActivity : PocketTableActivity<KenoState>() {
             put(drawPanel(checkNotNull(game.result), small = true))
         }
         if (!metrics.wide && shown != null) put(resultRow("命中 ${shown.hits.size} · 净输赢", shown.net))
-        put(column().apply {
+        expandTableArea(this, column().apply {
             pad(7, 5)
             val display = if (fullBoard) KenoRules.pool else (1 + numberPage * 40)..(40 + numberPage * 40)
             val usedHeight = 37 + 10 + 14 + (if (!fullBoard) 40 else 0) +
                 if (!metrics.wide && game.result != null) (if (shown == null) 70 else 104) else 0
             val cellHeight = ((tableBodyHeight(hasWagers = true) - usedHeight) / 8).coerceIn(24, 56)
-            put(numberGrid(display.map { number -> numberCell(number, number in visible) },
-                if (fullBoard) 10 else 5, cellHeight, spacing = 2))
+            expandTableArea(this, numberGrid(display.map { number -> numberCell(number, number in visible) },
+                if (fullBoard) 10 else 5, cellHeight, spacing = 2, fill = true))
         })
     }
 
@@ -174,17 +175,17 @@ internal class KenoActivity : PocketTableActivity<KenoState>() {
         put(tableTitle("返还表", if (picked == null) "倍率含本金" else "选 $picked 个"))
         if (picked != null) {
             val payouts = KenoRules.payouts.getValue(picked)
-            put(infoRow("命中格数与概率", "返还筹码"))
+            expandTableArea(this, infoRow("命中格数与概率", "返还筹码"))
             for (hits in 2..picked) {
                 rule(Palette.line)
                 val chance = String.format(Locale.US, "%.3f%%", KenoRules.chance(picked, hits) * 100)
-                put(infoRow("$hits 中 · $chance", amount(game.wager * payouts[hits])))
+                expandTableArea(this, infoRow("$hits 中 · $chance", amount(game.wager * payouts[hits])))
             }
             put(tableNote("未达到两中时没有返还。"))
         } else {
             for ((picks, payouts) in KenoRules.payouts) {
                 val columns = payouts.drop(2).joinToString(" · ") { "${it}×" }
-                put(infoRow("选 $picks 个", columns))
+                expandTableArea(this, infoRow("选 $picks 个", columns))
                 rule(Palette.line)
             }
         }
@@ -198,7 +199,7 @@ internal class KenoActivity : PocketTableActivity<KenoState>() {
         if (history.isNotEmpty()) {
             put(tableTitle("本桌近期票根"))
             for (ticket in history) {
-                put(infoRow("${ticket.picks.sorted().joinToString(" · ")}  /  ${ticket.hits.size} 中", signedAmount(ticket.net)))
+                expandTableArea(this, infoRow("${ticket.picks.sorted().joinToString(" · ")}  /  ${ticket.hits.size} 中", signedAmount(ticket.net)))
                 rule(Palette.line)
             }
         }

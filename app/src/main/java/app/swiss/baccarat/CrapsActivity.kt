@@ -12,6 +12,7 @@ import kotlin.math.min
 import app.swiss.baccarat.table.Palette
 
 internal class CrapsActivity : PocketTableActivity<CrapsState>() {
+    override val catBusy get() = beforeRoll != null
     override val titleText = "美式掷骰"
     override val englishTitle = "CRAPS"
     override val detailTitle = "骰路与赔率"
@@ -44,7 +45,10 @@ internal class CrapsActivity : PocketTableActivity<CrapsState>() {
         put(pointTrack(state), MATCH, if (metrics.compact) 39 else 48)
         val dice = state.rolls.lastOrNull()
         val trayHeight = (tableBodyHeight(!state.inPlay) - if (state.inPlay) 190 else 165).coerceIn(54, 211)
-        put(CrapsDiceView(context, dice, rollStarted.takeIf { rolling }), MATCH, trayHeight)
+        expandTableArea(this, CrapsDiceView(context, dice, rollStarted.takeIf { rolling }), trayHeight)
+        if (!metrics.wide && tableBodyHeight(!state.inPlay) >= 530) {
+            expandTableArea(this, pointDistribution())
+        }
         val point = state.point
         val result = state.result
         val status = when {
@@ -106,6 +110,24 @@ internal class CrapsActivity : PocketTableActivity<CrapsState>() {
         }
     }
 
+    private fun UiKit.pointDistribution() = column().apply {
+        put(sidebarHeading("双骰点数分布", "36 种组合"))
+        expandTableArea(this, row().apply {
+            pad(8, 6)
+            for (total in 2..12) {
+                val ways = 6 - kotlin.math.abs(total - 7)
+                val tone = if (total == 7) Palette.red else Palette.ink
+                if (total > 2) gap(3)
+                flex(column().apply {
+                    contentDescription = "$total 点，$ways 种组合"
+                    if (ways < 6) flex(View(context), weight = (6 - ways).toFloat())
+                    flex(View(context).apply { setBackgroundColor(tone) }, weight = ways.toFloat())
+                    put(text(total.toString(), 11f, tone, gravity = Gravity.CENTER), MATCH, 19)
+                })
+            }
+        }, 86)
+    }
+
     override fun UiKit.sideArea() = column().apply {
         val state = shown
         state.point?.let { point ->
@@ -118,6 +140,7 @@ internal class CrapsActivity : PocketTableActivity<CrapsState>() {
                 flex(View(context).apply { setBackgroundColor(Palette.ink) }, weight = 6f)
             }, MATCH, 5)
         }
+        if (state.point == null) expandTableArea(this, pointDistribution())
         put(tableTitle("投掷记录", state.line.english))
         if (state.rolls.isEmpty()) put(tableNote("开盘后显示本轮的点数。"))
         else put(column().apply {
@@ -136,12 +159,12 @@ internal class CrapsActivity : PocketTableActivity<CrapsState>() {
             put(resultRow("赔率注净额", it.oddsNet))
         }
         rule(Palette.line)
-        put(infoRow("正线", "先中目标点"))
-        put(infoRow("反线", "先掷出 7"))
-        put(infoRow("线注", "净赔 1:1"))
-        put(infoRow("目标点", "4/10 · 5/9 · 6/8"))
-        put(infoRow("正线赔率注", "2:1 · 3:2 · 6:5"))
-        put(infoRow("反线赔率注", "1:2 · 2:3 · 5:6"))
+        expandTableArea(this, infoRow("正线", "先中目标点"))
+        expandTableArea(this, infoRow("反线", "先掷出 7"))
+        expandTableArea(this, infoRow("线注", "净赔 1:1"))
+        expandTableArea(this, infoRow("目标点", "4/10 · 5/9 · 6/8"))
+        expandTableArea(this, infoRow("正线赔率注", "2:1 · 3:2 · 6:5"))
+        expandTableArea(this, infoRow("反线赔率注", "1:2 · 2:3 · 5:6"))
     }
 
     override fun UiKit.actions(): View {

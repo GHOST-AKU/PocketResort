@@ -8,6 +8,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.view.View
+import app.swiss.baccarat.table.Palette
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin

@@ -11,6 +11,7 @@ import app.swiss.baccarat.table.CardView
 import app.swiss.baccarat.table.Palette
 
 internal class HoldemActivity : PocketTableActivity<HoldemState>() {
+    override val catBusy get() = game.hand?.turn == HoldemSeat.BOT && game.inPlay
     override val titleText = "单挑德州扑克"
     override val englishTitle = "HEADS-UP HOLD’EM"
     override val detailTitle = "底池与行动"
@@ -57,7 +58,7 @@ internal class HoldemActivity : PocketTableActivity<HoldemState>() {
         val result = hand?.result
         val board = hand?.board.orEmpty()
         val fieldWidth = if (metrics.wide) metrics.width * 0.64f else metrics.width.toFloat()
-        val widthLimit = ((fieldWidth - 55) * 7 / 25).toInt().coerceIn(32, 114)
+        val widthLimit = ((fieldWidth - 55) * 7 / 25).toInt().coerceAtLeast(32)
         val tableFrame = if (metrics.compact) 61 else 76
         val resultSpace = if (result != null) 35 else if (!metrics.wide) 28 else 0
         val styleSpace = if (!metrics.wide && !game.inPlay) 43 else 0
@@ -71,7 +72,7 @@ internal class HoldemActivity : PocketTableActivity<HoldemState>() {
             put(text(hand?.street?.title ?: "盲注 1 / 2", 11f, bold = true), WRAP, MATCH)
         }, MATCH, 25)
         gap(4)
-        put(column().apply {
+        expandTableArea(this, column().apply {
             pad(9, if (metrics.compact) 4 else 8)
             background = GradientDrawable().apply {
                 setColor(FELT)
@@ -79,11 +80,11 @@ internal class HoldemActivity : PocketTableActivity<HoldemState>() {
                 cornerRadius = dp(if (metrics.compact) 16 else 30).toFloat()
             }
             val botCards = if (hand != null && result?.botBest != null) hand.bot else List(2) { null }
-            put(seat("电脑", seatDetail(hand, HoldemSeat.BOT).ifEmpty { game.style.title }, botCards,
+            expandTableArea(this, seat("电脑", seatDetail(hand, HoldemSeat.BOT).ifEmpty { game.style.title }, botCards,
                 height, hidden = hand != null, marked = used(botCards, result?.botBest),
                 active = game.inPlay && hand?.turn == HoldemSeat.BOT))
             gap(4)
-            put(row().apply {
+            expandTableArea(this, row().apply {
                 gravity = Gravity.CENTER
                 for (i in 0..4) {
                     if (i > 0) gap(if (i == 3 || i == 4) 7 else 3)
@@ -95,7 +96,7 @@ internal class HoldemActivity : PocketTableActivity<HoldemState>() {
             })
             gap(4)
             val playerCards = hand?.player ?: List(2) { null }
-            put(seat("你的底牌", playerBest?.score?.title ?: seatDetail(hand, HoldemSeat.PLAYER), playerCards,
+            expandTableArea(this, seat("你的底牌", playerBest?.score?.title ?: seatDetail(hand, HoldemSeat.PLAYER), playerCards,
                 height, hidden = false, marked = used(playerCards, result?.playerBest),
                 active = game.inPlay && hand?.turn == HoldemSeat.PLAYER))
         })
@@ -103,7 +104,7 @@ internal class HoldemActivity : PocketTableActivity<HoldemState>() {
         else if (!metrics.wide) put(text(
             if (game.inPlay) "${hand?.turn?.title}行动" else "发牌后开始单挑",
             12f, Palette.muted, bold = true).apply { pad(1, 5) })
-        if (!game.inPlay && !metrics.wide) put(opponentChoices())
+        if (!game.inPlay && !metrics.wide) put(opponentChoices(), MATCH, 48)
     }
 
     private fun UiKit.seat(
@@ -120,16 +121,7 @@ internal class HoldemActivity : PocketTableActivity<HoldemState>() {
     }
 
     private fun UiKit.feltCard(card: Card?, empty: String, hidden: Boolean, marked: Boolean): View =
-        if (card != null || hidden) CardView(context, card, marked) else {
-            text(empty, 11f, 0xffbecbbd.toInt(), gravity = Gravity.CENTER).apply {
-                background = GradientDrawable().apply {
-                    setColor(0xff244339.toInt())
-                    setStroke(dp(1), 0xff779485.toInt())
-                    cornerRadius = dp(4).toFloat()
-                }
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }
-        }
+        CardView(context, card, marked, emptyLabel = empty.takeUnless { hidden })
 
     private fun UiKit.opponentChoices() = row().apply {
         pad(4, 3)
@@ -160,38 +152,45 @@ internal class HoldemActivity : PocketTableActivity<HoldemState>() {
         }
         put(tableTitle("底池与行动", "固定限注"))
         if (hand == null) {
-            put(infoRow("小盲 / 大盲", "1 / 2"))
-            put(infoRow("每席上限", "40 筹码"))
+            expandTableArea(this, infoRow("小盲 / 大盲", "1 / 2"))
+            expandTableArea(this, infoRow("每席上限", "40 筹码"))
             put(tableNote("按钮位在翻牌前先行动，其后轮到大盲先行动。"))
+            put(sidebarHeading("五张牌型", "从强到弱"))
+            val examples = listOf("9♠ 8♠ 7♠ 6♠ 5♠", "K K K K 3", "Q Q Q 8 8", "A♥ J♥ 8♥ 5♥ 2♥",
+                "9 8 7 6 5", "7 7 7 5 2", "K K 8 8 3", "A A 9 5 2", "A Q 8 5 3")
+            FiveCardKind.entries.reversed().forEachIndexed { index, kind ->
+                rule(Palette.grid)
+                expandTableArea(this, infoRow(kind.title, examples[index]))
+            }
         } else {
-            put(infoRow("本手底池", amount(hand.invested.sum)))
-            put(infoRow("玩家投入", amount(hand.invested.player)))
-            put(infoRow("电脑投入", amount(hand.invested.bot)))
-            put(infoRow("每席有效筹码", amount(hand.stack)))
+            expandTableArea(this, infoRow("本手底池", amount(hand.invested.sum)))
+            expandTableArea(this, infoRow("玩家投入", amount(hand.invested.player)))
+            expandTableArea(this, infoRow("电脑投入", amount(hand.invested.bot)))
+            expandTableArea(this, infoRow("每席有效筹码", amount(hand.stack)))
             if (game.inPlay && hand.turn == HoldemSeat.PLAYER && hand.due > 0) {
                 val paying = minOf(hand.due, hand.remaining)
                 val potOdds = String.format(Locale.US, "%.1f%%", 100.0 * paying / (hand.invested.sum + paying))
-                put(infoRow("跟注额占跟后底池", potOdds))
+                expandTableArea(this, infoRow("跟注额占跟后底池", potOdds))
             }
             val result = hand.result
             if (result != null) {
                 rule(Palette.line)
                 put(resultRow(result.title, result.net))
                 if (result.folded != null && hand.invested.player != hand.invested.bot) {
-                    put(infoRow("未跟注退回", amount(abs(hand.invested.player - hand.invested.bot))))
+                    expandTableArea(this, infoRow("未跟注退回", amount(abs(hand.invested.player - hand.invested.bot))))
                 }
                 result.playerBest?.let { best ->
-                    put(infoRow("你的五张牌", best.cards.joinToString(" ") { it.symbol + it.label }))
+                    expandTableArea(this, infoRow("你的五张牌", best.cards.joinToString(" ") { it.symbol + it.label }))
                 }
                 result.botBest?.let { best ->
-                    put(infoRow("电脑的五张牌", best.cards.joinToString(" ") { it.symbol + it.label }))
+                    expandTableArea(this, infoRow("电脑的五张牌", best.cards.joinToString(" ") { it.symbol + it.label }))
                 }
             }
             put(tableTitle("逐街行动", "${hand.log.size} 次"))
-            put(infoRow("小盲 · 大盲", "${hand.button.title} 1 · ${hand.button.other.title} 2"))
+            expandTableArea(this, infoRow("小盲 · 大盲", "${hand.button.title} 1 · ${hand.button.other.title} 2"))
             for ((street, moves) in hand.log.groupBy(HoldemAction::street)) {
                 put(sidebarHeading(street.title))
-                for (action in moves) put(infoRow("${action.seat.title} · ${action.move.title}",
+                for (action in moves) expandTableArea(this, infoRow("${action.seat.title} · ${action.move.title}",
                     if (action.amount == 0L) "—" else amount(action.amount)))
             }
         }

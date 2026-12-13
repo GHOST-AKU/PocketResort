@@ -1,20 +1,14 @@
 package app.swiss.baccarat
 
 import android.content.Context
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.RectF
-import android.graphics.Typeface
 import android.view.MotionEvent
-import android.view.View
 import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import kotlin.math.abs
-import kotlin.math.floor
 import kotlin.math.min
 
-internal object Palette {
+internal object LobbyPalette {
     val paper = Color.rgb(246, 246, 245)
     val card = Color.WHITE
     val panel = Color.rgb(239, 239, 238)
@@ -23,10 +17,7 @@ internal object Palette {
     val line = Color.rgb(185, 185, 184)
     val grid = Color.rgb(223, 223, 222)
     val red = Color.rgb(213, 31, 36)
-    val blue = Color.rgb(22, 97, 175)
     val green = Color.rgb(37, 103, 71)
-    val onRed = Color.rgb(255, 231, 230)
-    val road = Color.rgb(250, 250, 250)
 }
 
 internal enum class Glyph(val drawable: Int) {
@@ -44,157 +35,6 @@ internal enum class Glyph(val drawable: Int) {
     LIST(R.drawable.ic_material_list),
     HELP(R.drawable.ic_material_help),
     DRINK(R.drawable.ic_material_local_bar),
-}
-
-internal class CardView(
-    context: Context,
-    private val card: Card?,
-    private val emphasized: Boolean = false,
-    private val slim: Boolean = false,
-) : View(context) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val inset = RectF(6.5f, 6.5f, 72.5f, 102.5f)
-
-    init {
-        if (card != null) contentDescription = card.symbol + card.label
-        else importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        val aspect = if (slim) 0.6667f else 80f / 112f
-        val cardWidth = min(width.toFloat(), height * aspect)
-        val cardHeight = cardWidth / aspect
-        if (cardWidth <= 0f) return
-        canvas.save()
-        canvas.translate((width - cardWidth) / 2, (height - cardHeight) / 2)
-        canvas.scale(cardWidth / 80f, cardHeight / 112f)
-        paint.style = Paint.Style.FILL
-        paint.color = Palette.card
-        canvas.drawRoundRect(1f, 1f, 78f, 108f, 4.5f, 4.5f, paint)
-        paint.strokeWidth = if (emphasized) 1.6f else 1.1f
-        paint.style = Paint.Style.STROKE
-        paint.color = if (emphasized) Palette.red else Palette.ink
-        canvas.drawRoundRect(1f, 1f, 78f, 108f, 4.5f, 4.5f, paint)
-        paint.style = Paint.Style.FILL
-        if (card == null) drawBack(canvas) else drawFace(canvas, card)
-        canvas.restore()
-    }
-
-    private fun drawBack(canvas: Canvas) {
-        paint.color = Palette.red
-        canvas.drawRect(inset, paint)
-        canvas.save()
-        canvas.clipRect(inset)
-        paint.color = 0xccffffff.toInt()
-        paint.strokeWidth = 0.74f
-        for (offset in -96..72 step 5) {
-            val x = offset.toFloat()
-            canvas.drawLine(x, 6f, x + 96f, 103f, paint)
-            canvas.drawLine(x + 96f, 6f, x, 103f, paint)
-        }
-        canvas.restore()
-    }
-
-    private fun drawFace(canvas: Canvas, card: Card) {
-        paint.color = if (card.isRed) Palette.red else Palette.ink
-        faceCorner(canvas, card)
-        canvas.save()
-        canvas.rotate(180f, 39.5f, 54.5f)
-        faceCorner(canvas, card)
-        canvas.restore()
-
-        paint.textAlign = Paint.Align.CENTER
-        paint.typeface = Typeface.DEFAULT
-        paint.textSize = 41f
-        val metrics = paint.fontMetrics
-        canvas.drawText(card.symbol, 39.5f, 54.5f - (metrics.ascent + metrics.descent) / 2, paint)
-    }
-
-    private fun faceCorner(canvas: Canvas, card: Card) {
-        paint.textAlign = Paint.Align.CENTER
-        paint.typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
-        paint.textSize = 19f
-        canvas.drawText(card.label, 15.6f, 24f, paint)
-        paint.typeface = Typeface.DEFAULT
-        paint.textSize = 12f
-        canvas.drawText(card.symbol, 15.6f, 36f, paint)
-    }
-}
-
-internal enum class RoadStyle { BIG, EYE, SMALL, COCKROACH }
-
-internal class RoadGridView(
-    context: Context,
-    private val marks: List<RoadMark>,
-    private val style: RoadStyle,
-) : View(context) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-
-    override fun onDraw(canvas: Canvas) {
-        if (height <= Roads.ROWS || width <= 1) return
-        val cellHeight = (height - 1f) / Roads.ROWS
-        val columns = maxOf(1, floor(width / cellHeight).toInt())
-        val cellWidth = (width - 1f) / columns
-        val latestColumn = marks.lastOrNull()?.column ?: 0
-        val furthestColumn = marks.maxOfOrNull { it.column } ?: 0
-        val visibleFrom = (furthestColumn - columns + 1).coerceIn(0, latestColumn)
-        val radius = min(cellHeight, cellWidth) * 0.38f
-
-        canvas.drawColor(Palette.road)
-        paint.strokeWidth = 1f
-        paint.color = Palette.grid
-        for (col in 0..columns) {
-            val x = 0.5f + cellWidth * col
-            canvas.drawLine(x, 0f, x, height.toFloat(), paint)
-        }
-        for (row in 0..Roads.ROWS) {
-            val y = 0.5f + cellHeight * row
-            canvas.drawLine(0f, y, width.toFloat(), y, paint)
-        }
-
-        for (mark in marks) {
-            if (mark.column !in visibleFrom until visibleFrom + columns) continue
-            val x = 0.5f + (mark.column - visibleFrom + 0.5f) * cellWidth
-            val y = 0.5f + (mark.row + 0.5f) * cellHeight
-            paint.color = if (mark.color == Outcome.BANKER) Palette.red else Palette.blue
-            paint.strokeWidth = maxOf(1.25f, radius * 0.28f)
-            paint.strokeCap = Paint.Cap.ROUND
-            paint.style = Paint.Style.STROKE
-            if (mark.color != Outcome.TIE) {
-                when (style) {
-                    RoadStyle.BIG, RoadStyle.EYE -> canvas.drawCircle(x, y, radius, paint)
-                    RoadStyle.SMALL -> {
-                        paint.style = Paint.Style.FILL
-                        canvas.drawCircle(x, y, radius * 0.77f, paint)
-                    }
-                    RoadStyle.COCKROACH -> canvas.drawLine(x - radius, y + radius, x + radius, y - radius, paint)
-                }
-            }
-            if (mark.playerPair || mark.bankerPair) {
-                paint.style = Paint.Style.FILL
-                if (mark.bankerPair) {
-                    paint.color = Palette.red
-                    canvas.drawCircle(x - radius, y - radius, radius * 0.43f, paint)
-                }
-                if (mark.playerPair) {
-                    paint.color = Palette.blue
-                    canvas.drawCircle(x + radius, y + radius, radius * 0.43f, paint)
-                }
-            }
-            if (mark.ties > 0) {
-                paint.color = Palette.green
-                canvas.drawLine(x - radius, y + radius * 0.75f, x + radius, y - radius * 0.75f, paint)
-                if (mark.ties > 1) {
-                    paint.style = Paint.Style.FILL
-                    paint.typeface = Typeface.MONOSPACE
-                    paint.textAlign = Paint.Align.CENTER
-                    paint.textSize = cellHeight * 0.57f
-                    canvas.drawText(mark.ties.toString(), x, y + radius * 0.8f, paint)
-                }
-            }
-        }
-        paint.style = Paint.Style.FILL
-    }
 }
 
 internal class SwipeFrame(

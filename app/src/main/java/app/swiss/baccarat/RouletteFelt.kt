@@ -145,10 +145,10 @@ internal fun UiKit.rouletteTable(
                 flex(column().apply {
                     straight.drop(1).chunked(3).forEachIndexed { index, bets ->
                         if (index > 0) gap(1)
-                        put(row().apply { pockets(bets) }, MATCH, height)
+                        expandTableArea(this, row().apply { pockets(bets) }, height)
                     }
                 }, MATCH, 3f)
-            }, LinearLayout.LayoutParams(MATCH, numberHeight * 12 + separator * 11))
+            }, LinearLayout.LayoutParams(MATCH, numberHeight * 12 + separator * 11, 1f))
             gap(1)
             put(row().apply {
                 flex(tableCaption("1:1"), MATCH, outsideWeight)
@@ -170,6 +170,6 @@ internal fun UiKit.rouletteTable(
                 contentDescription = "组合下注"
             }, 88, MATCH)
         }, MATCH, if (compact) 34 else 40)
-        if (landscape) flex(landscapeGrid()) else put(portraitGrid())
+        if (landscape) flex(landscapeGrid()) else expandTableArea(this, portraitGrid())
     }
 }

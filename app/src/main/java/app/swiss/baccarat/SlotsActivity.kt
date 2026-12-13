@@ -18,6 +18,7 @@ import java.util.Locale
 import app.swiss.baccarat.table.Palette
 
 internal class SlotsActivity : ResortActivity() {
+    override val catBusy get() = spinning
     private val random by lazy { SecureRandom() }
     private val integer = NumberFormat.getIntegerInstance(Locale.US)
     private lateinit var session: TableSession<SlotsState>
@@ -72,7 +73,7 @@ internal class SlotsActivity : ResortActivity() {
                 if (expandCabinet) expandTableArea(this, cabinet) else put(cabinet)
                 if (!metrics.wide) {
                     gap(10)
-                    put(sidebar(inline = true))
+                    expandTableArea(this, sidebar(inline = true))
                 }
             })
             tableScroll = table
@@ -256,13 +257,13 @@ internal class SlotsActivity : ResortActivity() {
             rule(Palette.line)
             SlotsSymbol.entries.forEach { symbol ->
                 val matches = last?.symbols?.all { it == symbol } == true
-                put(payRow("三个${symbol.label}", symbol.triplePayout, symbol, matches))
+                expandTableArea(this, payRow("三个${symbol.label}", symbol.triplePayout, symbol, matches))
                 rule(Palette.line)
             }
-            put(payRow("两个樱桃", SlotsRules.CHERRY_PAIR_PAYOUT, SlotsSymbol.CHERRIES,
+            expandTableArea(this, payRow("两个樱桃", SlotsRules.CHERRY_PAIR_PAYOUT, SlotsSymbol.CHERRIES,
                 last?.symbols?.count { it == SlotsSymbol.CHERRIES } == 2))
             rule(Palette.line)
-            put(payRow("其他一对", SlotsRules.OTHER_PAIR_PAYOUT, active = last?.multiplier == SlotsRules.OTHER_PAIR_PAYOUT))
+            expandTableArea(this, payRow("其他一对", SlotsRules.OTHER_PAIR_PAYOUT, active = last?.multiplier == SlotsRules.OTHER_PAIR_PAYOUT))
             rule(Palette.line)
             put(text("三个不同符号不返还。", 10f, Palette.muted).apply { pad(7, 5) })
         }
@@ -301,6 +302,12 @@ internal class SlotsActivity : ResortActivity() {
             put(sidebarHeading("最近中线结果", "${count(state.recent.size)} 局"))
             put(tableDistribution(listOf("净赢", "退回本金", "未中"), outcomes,
                 listOf(Palette.red, Palette.muted, Palette.ink)).apply { pad(8, 8) })
+            put(sidebarHeading("中线符号", "出现次数"))
+            for (symbol in SlotsSymbol.entries) {
+                rule(Palette.line)
+                val hits = state.recent.sumOf { spin -> spin.symbols.count { it == symbol } }
+                expandTableArea(this, infoRow(symbol.label, count(hits)))
+            }
         }
     }
 
@@ -308,7 +315,10 @@ internal class SlotsActivity : ResortActivity() {
         val state = visibleGame
         column().apply {
             put(sidebarHeading("最近记录", "${count(state.recent.size)} 局"))
-            if (state.recent.isEmpty()) put(text("转动结算后显示结果。", 12f, Palette.muted).apply { pad(8, 9) })
+            if (state.recent.isEmpty()) {
+                put(tableNote("转动结算后显示结果。"))
+                expandTableArea(this, spinStats())
+            }
             else put(column().apply {
                 pad(5, 3)
                 records(state.recent)

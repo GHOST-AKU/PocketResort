@@ -9,6 +9,7 @@ import android.view.View
 import app.swiss.baccarat.table.Palette
 
 internal class BingoActivity : PocketTableActivity<BingoState>() {
+    override val catBusy get() = automatic
     override val titleText = "75 球宾果"
     override val englishTitle = "75 BALL BINGO"
     override val detailTitle = "叫号与进度"
@@ -78,11 +79,11 @@ internal class BingoActivity : PocketTableActivity<BingoState>() {
         setBackgroundColor(Palette.panel)
         pad(if (metrics.compact) 5 else 9, 5)
         put(sidebarHeading("宾果大厅", pattern.title))
-        if (metrics.wide) put(row().apply {
+        if (metrics.wide) expandTableArea(this, row().apply {
             gravity = Gravity.CENTER_VERTICAL
             put(caller(round, pattern, stacked = true), if (metrics.compact) 96 else 132, MATCH)
             gap(7)
-            flex(cardGrid(round, activeSeat, cell), WRAP)
+            flex(cardGrid(round, activeSeat, cell))
         }) else {
             put(caller(round, pattern, stacked = false), MATCH, 57)
             gap(5)
@@ -90,7 +91,7 @@ internal class BingoActivity : PocketTableActivity<BingoState>() {
                 put(seats(round), MATCH, 39)
                 gap(4)
             }
-            put(cardGrid(round, activeSeat, cell))
+            expandTableArea(this, cardGrid(round, activeSeat, cell))
         }
         gap(4)
         if (metrics.wide && round != null) put(seats(round), MATCH, if (metrics.compact) 33 else 40)
@@ -165,7 +166,7 @@ internal class BingoActivity : PocketTableActivity<BingoState>() {
         val winning = round?.takeIf { seat in it.winners }?.completedCells(seat) ?: 0
         val missing = round?.takeIf { it.started }?.missingForBingo(seat).orEmpty()
         val mask = round?.marks?.get(seat) ?: 0
-        put(numberGrid((0 until BingoRules.CARD_SIZE).map { cell ->
+        expandTableArea(this, numberGrid((0 until BingoRules.CARD_SIZE).map { cell ->
             val free = cell == BingoRules.FREE
             val value = round?.cards?.get(seat)?.numbers?.get(cell)
             val marked = free || mask and (1 shl cell) != 0
@@ -191,7 +192,7 @@ internal class BingoActivity : PocketTableActivity<BingoState>() {
                 }
                 contentDescription = "宾果格 ${cell + 1}，$detail"
             }
-        }, 5, cellHeight, 2))
+        }, 5, cellHeight, 2, fill = true))
     }
 
     private fun UiKit.patternChoices() = row().apply {
@@ -217,11 +218,11 @@ internal class BingoActivity : PocketTableActivity<BingoState>() {
         if (round == null) {
             val demo = if (game.pattern == BingoPattern.LINE) 0b11111 shl 10 else game.pattern.masks.first()
             put(sidebarHeading("赛制", game.pattern.title))
-            put(column().apply {
+            expandTableArea(this, column().apply {
                 pad(8, 7)
-                put(numberGrid((0 until BingoRules.CARD_SIZE).map { i ->
+                expandTableArea(this, numberGrid((0 until BingoRules.CARD_SIZE).map { i ->
                     View(context).apply { setBackgroundColor(if (demo and (1 shl i) != 0) INK else Palette.panel) }
-                }, 5, 16, 2))
+                }, 5, 16, 2, fill = true))
             })
             put(tableNote(game.pattern.description + "。"))
         } else {

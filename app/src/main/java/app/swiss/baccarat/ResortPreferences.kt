@@ -13,6 +13,14 @@ internal class ResortPreferences(context: Context) {
         get() = shared.getBoolean("motion", baccarat.getBoolean("motion", true))
         set(value) { shared.edit().putBoolean("motion", value).apply() }
 
+    var showCat: Boolean
+        get() = shared.getBoolean("show_cat", true)
+        set(value) { shared.edit().putBoolean("show_cat", value).apply() }
+
+    var catMotion: Boolean
+        get() = shared.getBoolean("cat_motion", true)
+        set(value) { shared.edit().putBoolean("cat_motion", value).apply() }
+
     var haptics: Boolean
         get() = shared.getBoolean("haptics", baccarat.getBoolean("haptics", blackjack.getBoolean("haptics", true)))
         set(value) { shared.edit().putBoolean("haptics", value).apply() }

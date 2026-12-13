@@ -54,6 +54,43 @@ class ExpandedPokerTest {
         assertEquals(1_000L, reused.ante)
     }
 
+    @Test fun threePokerForecastEnumeratesOnlyUnknownCardsAndMatchesSettlement() {
+        val strongest = listOf(Card(1, 0), Card(13, 0), Card(12, 0))
+        val counts = ThreePokerRules.dealerCounts(strongest)
+        assertEquals(18_424, counts.values.sum())
+        assertEquals(0, counts.getValue(ThreePokerComparison.DEALER_WINS))
+        assertEquals(3, counts.getValue(ThreePokerComparison.TIE))
+
+        val player = listOf(Card(12, 0), Card(9, 3), Card(4, 2))
+        val dealer = listOf(Card(11, 1), Card(8, 2), Card(3, 3))
+        val ante = ThreePokerState(10_000).place(1_000, false)!!
+        val staked = (1..5).fold(ante) { state, _ -> state.place(100, true)!! }
+        val played = staked.deal(player + dealer)!!.play()!!
+        val prediction = ThreePokerComparison.NOT_QUALIFIED.settlement(1_000, 500, ThreeCardKind.HIGH_CARD)
+        assertEquals(prediction, played.result)
+        assertEquals(500L, prediction.net)
+        assertEquals(staked.balance + prediction.net, played.balance)
+    }
+
+    @Test fun paiGowCanPreviewEveryLegalSplitWithoutChangingTheDeal() {
+        val cards = listOf(Card(1, 0), Card(1, 1), Card(13, 0), Card(13, 1), Card(4, 0), Card(7, 1), Card(9, 2))
+        val deck = cards + cards.map { it.copy(suit = (it.suit + 2) % 4) }
+        val opening = PaiGowState(10_000).deal(deck)!!
+        val plans = opening.hand!!.legalChoices
+        assertEquals(20, plans.size)
+        assertTrue(plans.all { it.legal && (it.high + it.low).toSet() == cards.toSet() })
+        assertNull(opening.useSplit(setOf(0, 1)))
+        val strongestLow = PaiGow.bestSplit(plans)
+        val strongestHigh = PaiGow.bestSplit(plans, favorHigh = true)
+        assertEquals(setOf(2, 3), strongestLow.lowIndices)
+        assertEquals(FiveCardKind.TWO_PAIR, strongestHigh.highScore.kind)
+        val staged = opening.useSplit(strongestHigh.lowIndices)!!
+        assertEquals(opening.hand, staged.hand)
+        assertEquals(opening.balance, staged.balance)
+        assertEquals(strongestHigh.lowIndices, staged.selected)
+        assertNull(staged.result)
+    }
+
     @Test fun paiGowRejectsAFoulAndPaysWithCentPrecision() {
         val player = listOf(Card(1, 0), Card(1, 1), Card(13, 0), Card(13, 1), Card(4, 0), Card(7, 1), Card(9, 2))
         val dealer = listOf(Card(11, 0), Card(11, 1), Card(10, 0), Card(10, 1), Card(3, 0), Card(6, 1), Card(8, 2))
