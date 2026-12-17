@@ -2,6 +2,8 @@
   <img src="assets/pocket-resort-banner.svg" alt="口袋度假村，红黑轮盘、扑克牌和共享筹码" width="100%">
 </p>
 
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/Q0V82CLC7G)
+
 <p align="center">
   <img src="https://img.shields.io/badge/ANDROID-6.0%2B-E0443E?style=for-the-badge&logo=android&logoColor=white" alt="Android 6.0 及以上">
   <img src="https://img.shields.io/badge/GAMES-6-CB2727?style=for-the-badge&logo=gamepad&logoColor=white" alt="六款游戏">
