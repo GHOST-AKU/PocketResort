@@ -54,6 +54,22 @@ internal abstract class ResortHubActivity : ResortActivity() {
 }
 
 internal class MainActivity : ResortHubActivity() {
+    private val settings by lazy { getSharedPreferences("resort_settings", MODE_PRIVATE) }
+    private var page = ResortPage.HOME
+
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        page = ResortPage.entries.firstOrNull { it.name == settings.getString("resort_page", null) }
+            ?: ResortPage.HOME
+        super.onCreate(savedInstanceState)
+    }
+
+    private fun selectPage(next: ResortPage) {
+        if (page == next) return
+        page = next
+        settings.edit().putString("resort_page", next.name).apply()
+        refresh()
+    }
+
     private fun brandBar(inset: Int): View = with(ui) {
         row().apply {
             pad(inset)
@@ -105,24 +121,59 @@ internal class MainActivity : ResortHubActivity() {
                 pad(inset, gapSize)
                 val key = roomKey(account, bayWidth)
                 val note = conciergeNote(account)
-                val guide = directory(account)
+                val guide = when (page) {
+                    ResortPage.HOME -> directory(account)
+                    ResortPage.MAP -> islandMap(bayWidth)
+                    ResortPage.LIFT -> floorPanel(account.owned(Reward.SUITE) > 0) { selectPage(ResortPage.ROOM) }
+                    ResortPage.INDEX -> column().apply {
+                        put(label("POCKET RESORT  /  DIRECTORY", 11f, LobbyPalette.red))
+                        gap(5)
+                        put(text("全馆导览", 26f, bold = true))
+                        gap(14)
+                        put(venueIndex(Venue.entries))
+                    }
+                    ResortPage.ROOM -> roomMenu(account)
+                }
                 if (metrics.wide) {
-                    flex(column().apply {
+                    flex(bodyScroll(column().apply {
                         put(key)
                         gap(12)
                         put(note)
-                    }, WRAP)
+                    }))
                     gap(gapSize)
-                    flex(guide, WRAP)
+                    flex(bodyScroll(guide))
                 } else {
-                    put(key)
-                    gap(20)
+                    if (page == ResortPage.HOME || page == ResortPage.ROOM) {
+                        put(key)
+                        gap(18)
+                    }
                     put(guide)
-                    gap(18)
-                    put(note)
+                    if (page == ResortPage.HOME || page == ResortPage.ROOM) {
+                        gap(18)
+                        put(note)
+                    }
                 }
             }
-            flex(bodyScroll(body))
+            flex(if (metrics.wide) body else bodyScroll(body))
+            put(navigation(page, ::selectPage), MATCH, if (metrics.compact) 48 else 58)
+        }
+    }
+
+    private fun roomMenu(account: ChipSnapshot) = with(ui) {
+        column().apply {
+            put(label("客房服务  /  IN-ROOM SERVICES", 11f, LobbyPalette.red))
+            gap(10)
+            rule(LobbyPalette.ink)
+            put(shortcut("我的饮品") { openDrinks() }, MATCH, 56)
+            rule()
+            put(shortcut("贵宾礼遇") { visit(RewardsActivity::class.java) }, MATCH, 56)
+            rule()
+            if (account.hasCat) {
+                put(shortcut("小满的窗台") { visit(CatRoomActivity::class.java) }, MATCH, 56)
+                rule()
+            }
+            put(shortcut("度假酒廊") { visit(LoungeActivity::class.java) }, MATCH, 56)
+            rule()
         }
     }
 
@@ -189,11 +240,11 @@ internal class MainActivity : ResortHubActivity() {
             }, MATCH, if (metrics.compact) 76 else 96)
             gap(10)
             put(row().apply {
-                flex(service("度假酒廊", "LOUNGE", R.drawable.lobby_bar, ResortRoom.LOUNGE.destination))
+                flex(service(Venue.BAR, R.drawable.lobby_bar))
                 gap(8)
-                flex(service("彩票柜台", "LOTTERY", R.drawable.lobby_ticket, ResortRoom.LOTTERY.destination))
+                flex(service(Venue.TICKET, R.drawable.lobby_ticket))
                 gap(8)
-                flex(service("贵宾礼遇", "REWARDS", R.drawable.lobby_gift, RewardsActivity::class.java))
+                flex(service(Venue.CLUB, R.drawable.lobby_gift))
             }, MATCH, if (metrics.compact) 96 else 116)
             gap(14)
             rule(LobbyPalette.ink)
@@ -204,7 +255,10 @@ internal class MainActivity : ResortHubActivity() {
                     flex(shortcut("小满的窗台") { visit(CatRoomActivity::class.java) })
                 }
             }, MATCH, 48)
-            rule(LobbyPalette.line)
+            gap(18)
+            put(label("扩建工程  /  UNDER CONSTRUCTION", 11f, LobbyPalette.muted))
+            gap(10)
+            put(venueIndex(Venue.entries.filter { it.target == null }))
         }
     }
 
@@ -215,15 +269,15 @@ internal class MainActivity : ResortHubActivity() {
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    private fun service(title: String, english: String, resource: Int, target: Class<*>) = with(ui) {
+    private fun service(venue: Venue, resource: Int) = with(ui) {
         column().apply {
-            press({ visit(target) }, title, LobbyPalette.card, LobbyPalette.ink, 1)
+            press({ visit(requireNotNull(venue.target)) }, venue.title, LobbyPalette.card, LobbyPalette.ink, 1)
             gravity = Gravity.CENTER
             put(art(resource), 58, if (metrics.compact) 35 else 44)
             gap(6)
-            put(text(title, 15f, bold = true), WRAP)
+            put(text(venue.title, 15f, bold = true), WRAP)
             gap(3)
-            put(label(english, 10f), WRAP)
+            put(label(venue.english, 10f), WRAP)
         }
     }
 
