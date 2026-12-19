@@ -32,6 +32,7 @@ internal class CatLayer(
     private val schedule = session?.catVisits
     private val life = CatLife(residentMemory)
     private val survey = CatSurvey(host, this)
+    private val name = ResortPreferences(host).catName
     private val shown = ResortPreferences(host).showCat
     private val motion = allowCatMotion(host)
     private val lowRam = host.getSystemService(ActivityManager::class.java).isLowRamDevice
@@ -135,7 +136,7 @@ internal class CatLayer(
     }
 
     fun collected(cents: Long) {
-        announce("小满带回 +${chipAmount(cents)} · 已入账")
+        announce("${name}带回 +${chipAmount(cents)} · 已入账")
         if (active) tick()
     }
 
@@ -148,7 +149,7 @@ internal class CatLayer(
         val p = notice.layoutParams
         if (notice.visibility != VISIBLE || p.width != box.width() || p.height != box.height()) {
             val short = box.width() < 201 * dp
-            val text = if (short) receipt.replace(" · ", "\n").replace("小满从", "") else receipt
+            val text = if (short) receipt.replace(" · ", "\n").replace("${name}从", "") else receipt
             notice.text = text
             val sp = minOf(13f * dp, box.width() / (text.lines().maxOf { it.length } + .3f),
                 box.height() / if (short) 2.9f else 1.6f)
@@ -166,7 +167,7 @@ internal class CatLayer(
         val found = table.catVisits.draw(ledger, System.currentTimeMillis())
             ?.takeIf { ChipAccount.recordFind(table, it) }
         withGift = found != null
-        if (found != null) announce(found.note)
+        if (found != null) announce(found.note(name))
         visitUntil = time + 8600
         forced = true
     }
@@ -217,7 +218,11 @@ internal class CatLayer(
                 life.enter(dest, now, home, still, withGift)
             }
             val frame = lifted?.copy(index = ((now / 94) % CatPose.LIFT.count).toInt()) ?: life.sample(now)
-            if (frame == null) cat.visibility = INVISIBLE else cat.show(frame, dest, !still)
+            if (frame == null) cat.visibility = INVISIBLE else {
+                val bounds = if (lifted == null) dest else dest.copy(
+                    left = 0f, top = 0f, right = width.toFloat(), bottom = height.toFloat())
+                cat.show(frame, bounds, !still)
+            }
         }
         val animating = dest != null && !still && (!life.done || inTransition || lifted != null)
         if (animating) {
@@ -248,6 +253,12 @@ internal class CatLayer(
 
     fun pat() { if (interactive) { life.pet(time, false); tick() } }
     fun stroke() { if (interactive) { life.pet(time, true); tick() } }
+    fun play(game: CatPlay) {
+        if (!interactive || lifted != null || zone?.key != "window") return
+        life.play(time, game)
+        tick()
+    }
+
     fun callCat() { if (interactive) { life.call(time); tick() } }
 
     fun hold(px: Float, py: Float): Boolean {
@@ -259,8 +270,8 @@ internal class CatLayer(
     fun carry(px: Float, py: Float) {
         val z = zone ?: return
         val u = z.scale
-        val tx = px.coerceIn(z.start, z.end)
-        val ty = (py+25*u).coerceIn(z.top+55*u, max(z.top+55*u, z.bottom-19*u))
+        val tx = px.coerceIn(43*u, width-43*u)
+        val ty = (py+25*u).coerceIn(55*u, max(55*u, height-19*u))
         lifted = CatFrame(CatPose.LIFT, 0, tx, ty, residentMemory.leftward)
         tick()
     }
@@ -268,6 +279,17 @@ internal class CatLayer(
     fun release() {
         val f = lifted ?: return
         lifted = null
+        // Only land on surveyed surfaces, never on a control or a live game board.
+        if (home) {
+            val paths = world?.paths.orEmpty()
+            val landing = paths.indices.filter { !paths[it].small }
+                .minByOrNull { paths[it].distance(f.x, f.y) }
+            if (landing != null) {
+                at = landing
+                zone = paths[at]
+                portal = time + 19_000
+            }
+        }
         zone?.let { life.drop(time, it, f.x, f.y) }
         if (active) tick()
     }

@@ -5,7 +5,6 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import app.swiss.baccarat.table.Palette
 
 internal abstract class PocketTableActivity<S : RoundTableState> : ResortActivity() {
@@ -113,7 +112,7 @@ internal abstract class PocketTableActivity<S : RoundTableState> : ResortActivit
     }
 
     private fun showRules() {
-        MaterialAlertDialogBuilder(this).setTitle("${titleText}玩法").setMessage(rulesText)
+        ResortDialog(this).setTitle("${titleText}玩法").setMessage(rulesText)
             .setPositiveButton("关闭", null).show()
     }
 }

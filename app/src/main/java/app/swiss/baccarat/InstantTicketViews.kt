@@ -76,6 +76,9 @@ private fun coverRule(kind: ScratchKind) = when (kind) {
     ScratchKind.TRIPLE -> "刮 6 枚印章，找出三枚一样的。"
     ScratchKind.ROOM -> "拿到钥匙，在五扇门里找同号房。"
     ScratchKind.TREASURE -> "选航线，沿地图开箱，把筹码带回岸。"
+    ScratchKind.STARS -> "九格找星星，横竖斜都能连线。"
+    ScratchKind.SUM -> "六格数字相加，挑战正好 21 点。"
+    ScratchKind.EXPRESS -> "揭开三列筹码和倍数，逐列相乘。"
     ScratchKind.LEGACY -> kind.rule
 }
 
@@ -89,7 +92,16 @@ internal fun ScratchTicket.statusText() = when {
 }
 
 internal fun ScratchTicket.playNote(): String {
-    if (complete) return if (settled) "本票净输赢  ${signedAmount(payout - price)} 筹码" else "离开牌桌后自动入账"
+    if (complete) {
+        if (!settled) return "离开牌桌后自动入账"
+        val detail = when (kind) {
+            ScratchKind.STARS -> "连成 ${ScratchRules.lines.count { line -> line.all { faces[it] == 1 } }} 条线"
+            ScratchKind.SUM -> "合计 ${faces.sum()} 点"
+            ScratchKind.EXPRESS -> (0..2).joinToString(" + ") { (faces[it] * faces[it + 3]).toString() }
+            else -> "本票"
+        }
+        return "$detail · 净输赢 ${signedAmount(payout - price)} 筹码"
+    }
     val progress = "整格已揭晓 $revealedCount/${kind.cells}"
     return when (kind) {
         ScratchKind.TRIPLE -> {
@@ -107,6 +119,15 @@ internal fun ScratchTicket.playNote(): String {
         ScratchKind.TREASURE -> {
             val seen = faces.filterIndexed { index, _ -> isRevealed(index) }.sum()
             "$progress · 宝箱累计 $seen 筹码"
+        }
+        ScratchKind.STARS -> {
+            val n = ScratchRules.lines.count { line -> line.all { isRevealed(it) && faces[it] == 1 } }
+            "$progress · 已连 $n 条线"
+        }
+        ScratchKind.SUM -> "$progress · 合计 ${faces.indices.filter { isRevealed(it) }.sumOf { faces[it] }} 点"
+        ScratchKind.EXPRESS -> {
+            val sum = (0..2).filter { isRevealed(it) && isRevealed(it + 3) }.sumOf { faces[it] * faces[it + 3] }
+            "$progress · 已配对 $sum 筹码"
         }
         ScratchKind.LEGACY -> "$progress · ${faces.indices.count { isMatch(it) }} 格命中"
     }

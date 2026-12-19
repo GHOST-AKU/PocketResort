@@ -11,7 +11,6 @@ import android.view.View
 import android.view.animation.LinearInterpolator
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.security.SecureRandom
 import java.text.NumberFormat
 import java.util.Locale
@@ -442,7 +441,7 @@ internal class SlotsActivity : ResortActivity() {
             gap(6)
             put(text("使用虚拟筹码练习。", 12f, Palette.muted))
         }
-        MaterialAlertDialogBuilder(this@SlotsActivity)
+        ResortDialog(this@SlotsActivity)
             .setTitle("派彩表")
             .setView(bodyScroll(content))
             .setPositiveButton("关闭", null)

@@ -11,7 +11,6 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -319,7 +318,7 @@ internal class LoungeActivity : ResortActivity() {
 
     private fun orderSheet() = with(ui) {
         val items=column().apply { pad(14,6) }
-        val dialog=MaterialAlertDialogBuilder(this@LoungeActivity)
+        val dialog=ResortDialog(this@LoungeActivity)
             .setTitle("吧台客单")
             .setView(bodyScroll(items))
             .setNegativeButton("关闭",null)
@@ -382,7 +381,7 @@ internal class LoungeActivity : ResortActivity() {
             filters=arrayOf(InputFilter.LengthFilter(24))
             setText(drinkName)
         }
-        MaterialAlertDialogBuilder(this).setTitle("给这杯酒起个名字").setView(input)
+        ResortDialog(this).setTitle("给这杯酒起个名字").setView(input)
             .setNegativeButton("取消",null).setPositiveButton("确定") { _,_ ->
                 drinkName=input.text.toString().trim()
                 namingCustom=drinkName.isNotBlank()
@@ -558,7 +557,7 @@ internal class LoungeActivity : ResortActivity() {
             return
         }
         val until = date(System.currentTimeMillis() + DrinkRest.DURATION)
-        MaterialAlertDialogBuilder(this)
+        ResortDialog(this)
             .setTitle("确认饮用？")
             .setMessage("这是毛地黄虚构彩蛋，现实中有毒，切勿食用。确认后所有游戏会锁定 8 小时，预计 $until 恢复。")
             .setNegativeButton("取消", null)

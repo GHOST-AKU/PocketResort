@@ -5,7 +5,6 @@ import android.view.Gravity
 import android.widget.Toast
 import android.view.View
 import android.widget.LinearLayout
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 
 internal class SettingsActivity : ResortActivity() {
@@ -53,7 +52,7 @@ internal class SettingsActivity : ResortActivity() {
                 preferences.tableDrinks = it
             }, 64)
             rule()
-            expandTableArea(this, toggle("显示小满", "兑换吉祥物后出场。隐藏不影响拾取和入账", preferences.showCat) {
+            expandTableArea(this, toggle("显示${preferences.catName}", "兑换吉祥物后出场。隐藏不影响拾取和入账", preferences.showCat) {
                 preferences.showCat = it
             }, 64)
             rule()
@@ -100,7 +99,7 @@ internal class SettingsActivity : ResortActivity() {
     }
 
     private fun confirmReset() {
-        MaterialAlertDialogBuilder(this)
+        ResortDialog(this)
             .setTitle("恢复统一筹码账户？")
             .setMessage("将共享余额设为 10,000 筹码，并退出当前牌桌。已兑换的礼遇、票根和饮品会保留。")
             .setNegativeButton("取消", null)
@@ -118,7 +117,7 @@ internal class SettingsActivity : ResortActivity() {
 
     private fun openNotices() {
         val notices = assets.open("licenses/google-material.txt").bufferedReader().use { it.readText() }
-        MaterialAlertDialogBuilder(this)
+        ResortDialog(this)
             .setTitle("开源许可")
             .setMessage(notices)
             .setPositiveButton("关闭", null)

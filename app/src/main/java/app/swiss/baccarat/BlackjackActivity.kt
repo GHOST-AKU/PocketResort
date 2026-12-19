@@ -12,7 +12,6 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import app.swiss.baccarat.table.CardView
 import app.swiss.baccarat.table.Palette
 
@@ -605,7 +604,7 @@ internal class BlackjackActivity : ResortActivity() {
                 put(text(copy, 13f, Palette.muted, lines = 10).apply { setLineSpacing(ui.dp(4).toFloat(), 1f) })
             }
         }
-        MaterialAlertDialogBuilder(this@BlackjackActivity)
+        ResortDialog(this@BlackjackActivity)
             .setTitle("21 点玩法")
             .setView(bodyScroll(rules))
             .setPositiveButton("了解", null)

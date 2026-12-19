@@ -122,15 +122,15 @@ internal class LotteryNumberPad(
 
 internal class DrawNumberReveal(
     private val ui: UiKit,
-    private val number: Int,
+    private val pick: DrawPick,
 ) : LinearLayout(ui.context) {
-    private val values = LotteryRules.format(number)
+    private val values = pick.tokens()
     private val digits = mutableListOf<TextView>()
     private var step = 0
     private val turn = object : Runnable {
         override fun run() {
             val digit = digits[step]
-            digit.text = values[step].toString()
+            digit.text = values[step]
             digit.alpha = .55f
             digit.translationY = ui.dp(6).toFloat()
             digit.animate().alpha(1f).translationY(0f).setDuration(160).start()
@@ -147,13 +147,13 @@ internal class DrawNumberReveal(
         with(ui) {
             values.forEachIndexed { index, value ->
                 if (index > 0) gap(5)
-                val digit = text(value.toString(), 26f, Palette.card, bold = true, mono = true,
+                val digit = text(value, if (pick.game == DrawGame.THREE) 26f else 15f, Palette.card, bold = true, mono = true,
                     gravity = Gravity.CENTER).apply {
-                    setBackgroundColor(Palette.ink)
+                    setBackgroundColor(if (pick.game == DrawGame.THREE) Palette.ink else pick.game.zoneColor(index >= pick.main.size))
                     importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
                 }
                 digits.add(digit)
-                put(digit, 38, MATCH)
+                flex(digit)
             }
         }
         finishReveal()
@@ -178,8 +178,8 @@ internal class DrawNumberReveal(
     }
 
     private fun finishReveal(announce: Boolean = false) {
-        digits.forEachIndexed { index, digit -> digit.text = values[index].toString() }
-        val description = "开奖号码 ${values.toList().joinToString(" ")}"
+        digits.forEachIndexed { index, digit -> digit.text = values[index] }
+        val description = "开奖号码 ${pick.display()}"
         contentDescription = description
         if (announce) announceForAccessibility(description)
     }
