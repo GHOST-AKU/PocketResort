@@ -18,6 +18,8 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.util.UUID
 
+internal const val OPEN_TICKETS = "open_tickets"
+
 internal class LotteryActivity : ResortActivity() {
     private var tab = Tab.DRAW
     private var filter = Filter.ALL
@@ -63,6 +65,7 @@ internal class LotteryActivity : ResortActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (intent.getBooleanExtra(OPEN_TICKETS, false)) tab = Tab.WALLET
         savedInstanceState?.let { state ->
             tab = Tab.entries[state.getInt("tab").coerceIn(Tab.entries.indices)]
             filter = Filter.entries[state.getInt("filter").coerceIn(Filter.entries.indices)]

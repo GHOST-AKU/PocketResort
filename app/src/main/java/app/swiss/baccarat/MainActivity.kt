@@ -72,7 +72,7 @@ internal class MainActivity : ResortHubActivity() {
         refresh()
     }
 
-    private fun brandBar(inset: Int): View = with(ui) {
+    private fun brandBar(inset: Int, balance: String): View = with(ui) {
         row().apply {
             pad(inset)
             put(ImageView(context).apply {
@@ -91,9 +91,10 @@ internal class MainActivity : ResortHubActivity() {
             gap(7)
             put(column().apply {
                 gravity = Gravity.CENTER_VERTICAL or Gravity.END
-                put(text("统一筹码", 10f, LobbyPalette.muted, bold = true, gravity = Gravity.END))
+                press({ visit(ClubActivity::class.java) }, "会员中心，$balance 筹码")
+                put(text("会员卡  ›", 11f, LobbyPalette.red, bold = true, gravity = Gravity.END))
                 gap(2)
-                put(text(chipAmount(ChipAccount.balance(context)), if (metrics.narrow) 14f else 17f,
+                put(text(balance, if (metrics.narrow) 14f else 17f,
                     LobbyPalette.ink, bold = true, mono = true, gravity = Gravity.END), WRAP)
             }, WRAP, MATCH)
             gap(3)
@@ -110,7 +111,7 @@ internal class MainActivity : ResortHubActivity() {
         val rest = LoungeStore.remainingMillis(context)
         restLabel = null
         column().apply {
-            put(brandBar(inset), MATCH, if (metrics.compact) 54 else 70)
+            put(brandBar(inset, chipAmount(account.balance)), MATCH, if (metrics.compact) 54 else 70)
             rule(LobbyPalette.ink)
             if (rest > 0) {
                 put(text("游戏休息中 · ${countdown(rest)}", 13f, LobbyPalette.red, bold = true).apply {
@@ -163,6 +164,7 @@ internal class MainActivity : ResortHubActivity() {
     private fun roomMenu(account: ChipSnapshot) = with(ui) {
         column().apply {
             put(label("客房服务  /  IN-ROOM SERVICES", 11f, LobbyPalette.red))
+            put(shortcut("会员中心") { visit(ClubActivity::class.java) }, MATCH, 52)
             gap(10)
             rule(LobbyPalette.ink)
             put(shortcut("我的饮品") { openDrinks() }, MATCH, 56)
@@ -305,29 +307,29 @@ internal class MainActivity : ResortHubActivity() {
     }
 
     private fun visit(target: Class<*>) = startActivity(Intent(this, target))
+}
 
-    private fun openDrinks() = startActivity(Intent(this, LoungeActivity::class.java)
-        .putExtra(OPEN_COLLECTION, true))
+internal fun ResortActivity.openDrinks() = startActivity(Intent(this, LoungeActivity::class.java)
+    .putExtra(OPEN_COLLECTION, true))
 
-    private fun roomService(room: String, number: String) {
-        val drinks = listOf(LoungeMenu.ISLAND, LoungeMenu.FOREST, LoungeMenu.VELVET)
-        var choice = drinks.first()
-        MaterialAlertDialogBuilder(this)
-            .setTitle("$room $number · 免费送饮")
-            .setSingleChoiceItems(drinks.map { it.title }.toTypedArray(), 0) { _, index ->
-                choice = drinks[index]
+internal fun ResortActivity.roomService(room: String, number: String) {
+    val drinks = listOf(LoungeMenu.ISLAND, LoungeMenu.FOREST, LoungeMenu.VELVET)
+    var choice = drinks.first()
+    MaterialAlertDialogBuilder(this)
+        .setTitle("$room $number · 免费送饮")
+        .setSingleChoiceItems(drinks.map { it.title }.toTypedArray(), 0) { _, index ->
+            choice = drinks[index]
+        }
+        .setNegativeButton("取消", null)
+        .setPositiveButton("送到房间") { _, _ ->
+            if (LoungeStore.order(this, choice) != null) {
+                Toast.makeText(this, "${choice.title} 已送达 $number", Toast.LENGTH_SHORT).show()
+                openDrinks()
+            } else {
+                Toast.makeText(this, "送饮未成功，请重试", Toast.LENGTH_SHORT).show()
             }
-            .setNegativeButton("取消", null)
-            .setPositiveButton("送到房间") { _, _ ->
-                if (LoungeStore.order(this, choice) != null) {
-                    Toast.makeText(this, "${choice.title} 已送达 $number", Toast.LENGTH_SHORT).show()
-                    openDrinks()
-                } else {
-                    Toast.makeText(this, "送饮未成功，请重试", Toast.LENGTH_SHORT).show()
-                }
-            }
-            .show()
-    }
+        }
+        .show()
 }
 
 internal class BayView(context: android.content.Context, private val town: Boolean = false) : ImageView(context) {
