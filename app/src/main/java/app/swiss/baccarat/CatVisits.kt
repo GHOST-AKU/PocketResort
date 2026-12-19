@@ -14,7 +14,7 @@ internal enum class Corner(val label: String, val story: String) {
 }
 
 internal data class CatFind(val id: Long, val at: Long, val chips: Int, val corner: Corner) {
-    val note get() = "小满从${corner.label}捡到 $chips 筹码 · 回大厅入账"
+    fun note(name: String) = "${name}从${corner.label}捡到 $chips 筹码 · 回大厅入账"
 }
 
 // IDs are consecutive within this wallet. The high-water mark survives settlement,

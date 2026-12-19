@@ -25,7 +25,7 @@ class ClubProfileTest {
 
     @Test fun existingLedgersUnlockAllTiersWithoutChangingPurchases() {
         val account = ChipSnapshot(0, mapOf(Reward.SUITE.id to 1L, Reward.CAT.id to 1L),
-            LotteryLedger(tickets = listOf(LotteryTicket("test", 1, 2, 3))))
+            LotteryLedger(tickets = listOf(LotteryTicket("test", DrawPick.digits(1), 2, 3))))
         val earned = ClubProfile(account, listOf(drink(DrinkSource.ORDER), drink(DrinkSource.MIX)))
         assertEquals(ClubBadge.entries.toSet(), earned.badges)
         assertEquals(ClubTier.CROWN, earned.tier)

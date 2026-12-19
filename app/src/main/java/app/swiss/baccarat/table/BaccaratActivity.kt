@@ -2,7 +2,6 @@ package app.swiss.baccarat.table
 
 import app.swiss.baccarat.*
 
-import android.app.AlertDialog
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -343,10 +342,10 @@ internal class BaccaratActivity : ChipSessionActivity() {
 
     private fun chooseRankPair(side: PairSide) = with(ui) {
         if (revealStep != null || game.needsShoe) return@with
-        val dialog = AlertDialog.Builder(this@BaccaratActivity)
+        lateinit var dialog: android.app.Dialog
+        val builder = ResortDialog(this@BaccaratActivity)
             .setTitle("${side.title}指定对子")
             .setNegativeButton("取消", null)
-            .create()
         val chip = selectedChip
         val content = column().apply {
             pad(18, 14)
@@ -380,7 +379,7 @@ internal class BaccaratActivity : ChipSessionActivity() {
                 }, MATCH, 49)
             }
         }
-        dialog.setView(bodyScroll(content))
+        dialog = builder.setView(bodyScroll(content)).create()
         dialog.show()
     }
 
@@ -435,7 +434,7 @@ internal class BaccaratActivity : ChipSessionActivity() {
     }
 
     private fun confirmNewShoe() {
-        AlertDialog.Builder(this)
+        ResortDialog(this)
             .setTitle("换一靴牌")
             .setMessage("开始新牌靴并清空当前路单。余额与历史记录会保留，未结算的投注会退回。")
             .setNegativeButton("取消", null)
@@ -464,7 +463,7 @@ internal class BaccaratActivity : ChipSessionActivity() {
                 append("净输赢  ${signedAmount(round.net)}")
             }
         }
-        AlertDialog.Builder(this)
+        ResortDialog(this)
             .setTitle("靴 ${index(round.shoe)} / 局 ${index(round.number)} · $winner")
             .setMessage(description)
             .setPositiveButton("关闭", null)

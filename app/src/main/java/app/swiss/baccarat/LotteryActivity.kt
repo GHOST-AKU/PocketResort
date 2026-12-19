@@ -12,10 +12,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import android.window.OnBackInvokedDispatcher
-import androidx.appcompat.app.AlertDialog
+import android.app.Dialog
 import app.swiss.baccarat.table.Palette
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.util.UUID
 
 internal const val OPEN_TICKETS = "open_tickets"
@@ -23,6 +22,11 @@ internal const val OPEN_TICKETS = "open_tickets"
 internal class LotteryActivity : ResortActivity() {
     private var tab = Tab.DRAW
     private var filter = Filter.ALL
+    private var game = DrawGame.THREE
+    private val picks = mutableMapOf<DrawGame, DrawPick>()
+    private val selection: DrawPick? get() = if (game == DrawGame.THREE) {
+        if (numbers.all { it in 0..9 }) DrawPick.digits(numbers.joinToString("").toInt()) else null
+    } else picks[game]?.takeIf { it.valid(result = false) }
     private var numbers = IntArray(3) { -1 }
     private var cursor = 0
     private var offer: ScratchKind? = null
@@ -46,21 +50,21 @@ internal class LotteryActivity : ResortActivity() {
     private var scroll: ScrollView? = null
     private var renderedPage = ""
     private var restLabel: TextView? = null
-    private var timer: TextView? = null
+    private var timer: SwissCountdown? = null
     private var purchaseButton: MaterialButton? = null
     private var scratchBoard: ScratchBoard? = null
     private var scratchProgress: TextView? = null
     private var drawingScreen = false
-    private var confirmation: AlertDialog? = null
+    private var confirmation: Dialog? = null
     private var restMillis = 0L
-    private var watchedDraw: Long? = null
-    private var replayDraw: Long? = null
+    private var watchedDraw: DrawSlot? = null
+    private var replayDraw: DrawSlot? = null
     private var printTicket: String? = null
     private val handler = Handler(Looper.getMainLooper())
     private val second = object : Runnable {
         override fun run() {
             updateTime()
-            handler.postDelayed(this, 1_000L)
+            handler.postDelayed(this, 1_000L - System.currentTimeMillis() % 1_000L)
         }
     }
 
@@ -69,6 +73,12 @@ internal class LotteryActivity : ResortActivity() {
         savedInstanceState?.let { state ->
             tab = Tab.entries[state.getInt("tab").coerceIn(Tab.entries.indices)]
             filter = Filter.entries[state.getInt("filter").coerceIn(Filter.entries.indices)]
+            game = DrawGame.entries.firstOrNull { it.code == state.getInt("game") } ?: DrawGame.THREE
+            for (type in DrawGame.entries) {
+                val main = state.getIntArray("main_${type.code}") ?: continue
+                val extra = state.getIntArray("extra_${type.code}") ?: continue
+                picks[type] = DrawPick(type, main.toList(), extra.toList())
+            }
             numbers = state.getIntArray("numbers")?.takeIf { it.size == 3 } ?: numbers
             cursor = state.getInt("cursor").coerceIn(numbers.indices)
             offer = ScratchKind.entries.getOrNull(state.getInt("offer", -1))
@@ -93,7 +103,7 @@ internal class LotteryActivity : ResortActivity() {
         reconcile()
         refresh()
         handler.removeCallbacks(second)
-        handler.postDelayed(second, 1_000L)
+        handler.postDelayed(second, 1_000L - System.currentTimeMillis() % 1_000L)
     }
 
     override fun onPause() {
@@ -112,6 +122,11 @@ internal class LotteryActivity : ResortActivity() {
         super.onSaveInstanceState(outState)
         outState.putInt("tab", tab.ordinal)
         outState.putInt("filter", filter.ordinal)
+        outState.putInt("game", game.code)
+        for ((type, pick) in picks) {
+            outState.putIntArray("main_${type.code}", pick.main.toIntArray())
+            outState.putIntArray("extra_${type.code}", pick.extra.toIntArray())
+        }
         outState.putIntArray("numbers", numbers)
         outState.putInt("cursor", cursor)
         outState.putInt("offer", offer?.ordinal ?: -1)
@@ -150,6 +165,11 @@ internal class LotteryActivity : ResortActivity() {
 
     private fun selectTab(next: Tab) {
         if (tab == next) return
+        if (next == Tab.WALLET) {
+            filter = Filter.ALL
+            shownTickets = PAGE_SIZE
+            scrollPositions.remove("wallet")
+        }
         tab = next
         offer = null
         scratchId = null
@@ -167,7 +187,7 @@ internal class LotteryActivity : ResortActivity() {
 
     private fun reconcile(now: Long = System.currentTimeMillis()) {
         snapshot = ChipAccount.syncLottery(this, now, watchedDraw)
-        windowState = LotteryRules.window(now, ledger.sealedThrough)
+        windowState = LotteryRules.window(now, ledger.sealedThrough, game)
         restMillis = LoungeStore.remainingMillis(this)
     }
 
@@ -175,11 +195,11 @@ internal class LotteryActivity : ResortActivity() {
         if (scratchBoard?.stroking == true) return
         val now = System.currentTimeMillis()
         val previous = windowState
-        val computed = LotteryRules.window(now, ledger.sealedThrough)
+        val computed = LotteryRules.window(now, ledger.sealedThrough, game)
         val due = ledger.nextPendingDraw
         if (previous.phase != LotteryPhase.CLOCK_CHANGED &&
-            previous.period.drawAt <= now && previous.period.drawAt !in ledger.results
-        ) watchedDraw = previous.period.drawAt
+            previous.period.drawAt <= now && DrawSlot(game, previous.period.drawAt) !in ledger.results
+        ) watchedDraw = DrawSlot(game, previous.period.drawAt)
         if (computed.sealedThrough != ledger.sealedThrough || !snapshot.saved ||
             (due != null && due <= now) || watchedDraw != null ||
             account.scratch.any { it.complete && !it.settled }
@@ -223,7 +243,7 @@ internal class LotteryActivity : ResortActivity() {
             Tab.WALLET -> activeReceipt?.let { receiptPage(it) } ?: wallet()
         }
         renderedPage = when (tab) {
-            Tab.DRAW -> "draw"
+            Tab.DRAW -> "draw_${game.code}"
             Tab.INSTANT -> scratchId ?: offer?.name ?: "instant"
             Tab.WALLET -> receiptId ?: "wallet"
         }
@@ -239,7 +259,7 @@ internal class LotteryActivity : ResortActivity() {
             }, MATCH, if (metrics.short) 53 else 64)
             rule(Palette.ink)
             val caption = when (tab) {
-                Tab.DRAW -> "三位直选 · 北京时间"
+                Tab.DRAW -> "${game.title} · 本地模拟"
                 Tab.INSTANT -> currentScratch?.kind?.title ?: offer?.title ?: "即开票"
                 Tab.WALLET -> "票夹"
             }
@@ -264,7 +284,7 @@ internal class LotteryActivity : ResortActivity() {
     }
 
     private fun updateLabels(now: Long) {
-        timer?.text = countdownText(now)
+        timer?.show(if (windowState.phase == LotteryPhase.CLOCK_CHANGED) null else windowState.period.drawAt - now)
         restLabel?.let { label ->
             label.visibility = if (restMillis > 0L) View.VISIBLE else View.GONE
             if (restMillis > 0L) label.text = "暂停售票 ${countdown(restMillis)} · 已购票可继续揭晓"
@@ -297,70 +317,92 @@ internal class LotteryActivity : ResortActivity() {
     }
 
     private fun UiKit.drawPage() = page {
+        put(drawSelector(game, metrics.width < 410) {
+            game = it
+            reconcile()
+            refresh()
+        }, MATCH, 52)
+        gap(9)
         val timeboard = drawTimeboard()
         val form = drawForm()
         if (twoPanels) {
             expandTableArea(this, split(form, column().apply {
-                expandTableArea(this, timeboard)
+                put(timeboard)
                 gap(12)
-                expandTableArea(this, drawResults())
+                put(drawResults())
+                gap(12)
+                put(prizeSheet(game))
             }))
         } else {
-            expandTableArea(this, timeboard)
+            put(timeboard)
             gap(11)
             expandTableArea(this, form)
             gap(11)
-            expandTableArea(this, drawResults())
+            put(drawResults())
+            gap(11)
+            put(prizeSheet(game))
         }
     }
 
     private fun UiKit.drawTimeboard() = ticketPaper {
-        val date = LotteryRules.date(windowState.period.drawAt)
-        put(ticketBand("本期开奖", "$date · 北京时间"))
-        expandTableArea(this, row().apply {
-            setBackgroundColor(Palette.ink)
-            pad(12)
-            flex(text(countdownText(System.currentTimeMillis()), if (slim) 18f else 25f, Palette.card,
-                bold = true, mono = true, lines = 2).also { timer = it }, WRAP)
-            if (metrics.width >= 365) put(LotteryTicketArt(context, null), if (twoPanels) 126 else 86, MATCH)
-        }, if (slim) 53 else 82)
+        val period = windowState.period
+        val caption = when (windowState.phase) {
+            LotteryPhase.SELLING -> "距开奖"
+            LotteryPhase.CLOSED -> "已停售 · 距开奖"
+            LotteryPhase.CLOCK_CHANGED -> "设备时间早于封盘时间"
+        }
         put(row().apply {
-            flex(ticketLine("停售", "19:59"), WRAP)
-            rule(Palette.line)
-            flex(ticketLine("开奖", "20:00"), WRAP)
+            pad(12, 9)
+            put(View(context).apply { setBackgroundColor(Palette.red) }, 5, 16)
+            gap(7)
+            flex(text(caption, 14f, Palette.ink, bold = true, lines = 2), WRAP)
+            put(label(LotteryRules.date(period.drawAt), 12f, Palette.muted), WRAP)
+        })
+        put(SwissCountdown(context).also { timer = it }.apply { pad(10) }, MATCH, if (metrics.compact) 62 else 83)
+        gap(5)
+        rule(Palette.ink)
+        put(row().apply {
+            pad(12, 9)
+            flex(text("北京时间", 12f, Palette.muted), WRAP)
+            put(label("停售 ${LotteryRules.time(period.cutoffAt)}   开奖 ${LotteryRules.time(period.drawAt)}", 12f, Palette.ink), WRAP)
         })
         if (!snapshot.saved) put(text("开奖记录暂未保存，稍后重试。", 12f, Palette.red, lines = 2).apply { pad(12, 8) })
     }
 
-    private fun countdownText(now: Long): String = when (windowState.phase) {
-        LotteryPhase.SELLING -> "距停售  ${countdown(windowState.period.cutoffAt - now)}"
-        LotteryPhase.CLOSED -> "距开奖  ${countdown(windowState.period.drawAt - now)}"
-        LotteryPhase.CLOCK_CHANGED -> "设备时间早于已封盘期次"
-    }
-
     private fun UiKit.drawForm() = ticketPaper {
-        put(ticketBand("三位直选", "全中返还 9,000", Palette.red))
+        put(ticketBand(game.title, "10 筹码 / 注", Palette.red))
+        if (game != DrawGame.THREE) {
+            val columns = when {
+                twoPanels && metrics.width >= 900 -> 10
+                metrics.width < 365 || twoPanels && metrics.width < 660 -> 6
+                else -> 7
+            }
+            put(BallPad(this@drawForm, game, columns, picks[game] ?: DrawPick(game, emptyList())) { pick ->
+                picks[pick.game] = pick
+                purchaseButton?.isEnabled = canBuyDraw()
+            })
+            return@ticketPaper
+        }
         expandTableArea(this, LotteryNumberPad(this@drawForm, metrics, numbers, cursor) { values, next ->
             numbers = values
             cursor = next
             purchaseButton?.isEnabled = canBuyDraw()
         })
         put(TicketPerforation(context), MATCH, 11)
-        put(ticketStub("允许重号和前导零", "10 筹码 / 注"))
+        put(ticketStub("允许重号和前导零", "全中返还 9,000"))
     }
 
     private fun UiKit.drawResults() = ticketPaper {
-        val last = ledger.results.maxByOrNull { it.key }
-        put(ticketBand("最近开奖", last?.let { LotteryRules.date(it.key) }.orEmpty()))
+        val last = ledger.results.filterKeys { it.game == game }.maxByOrNull { it.key.at }
+        put(ticketBand("最近开奖", last?.let { LotteryRules.date(it.key.at) }.orEmpty()))
         if (last == null) {
             expandTableArea(this, text("尚无可回放的开奖号码。", 12f, Palette.muted, lines = 2).apply { pad(12, 12) })
         } else {
             val reveal = DrawNumberReveal(this@drawResults, last.value)
-            expandTableArea(this, row().apply {
-                pad(12, 7)
-                put(reveal, WRAP, 43)
-                flex(View(context), 1)
-                put(button("回放", Glyph.REPEAT, small = true) { reveal.play(preferences.motion) }, WRAP, 48)
+            put(column().apply {
+                pad(10, 7)
+                put(reveal, MATCH, 43)
+                put(textButton("回放开奖") { reveal.play(preferences.motion) }, MATCH, 48)
             })
             if (replayDraw == last.key) {
                 reveal.post {
@@ -371,7 +413,7 @@ internal class LotteryActivity : ResortActivity() {
                 }
             }
         }
-        val bought = ledger.tickets.count { it.drawAt == windowState.period.drawAt }
+        val bought = ledger.tickets.count { it.pick.game == game && it.drawAt == windowState.period.drawAt }
         if (bought > 0) {
             rule(Palette.line)
             put(textButton("本期已购 $bought 张 · 查看票夹") { openWallet(Filter.DRAW) }, MATCH, 48)
@@ -408,13 +450,16 @@ internal class LotteryActivity : ResortActivity() {
                 if (index > 0) gap(9)
                 expandTableArea(this, cover)
             }
-        } else expandTableArea(this, row().apply {
-            gravity = Gravity.TOP
-            covers.forEachIndexed { index, cover ->
-                if (index > 0) cardGap(this, 13)
-                flex(cover)
-            }
-        })
+        } else covers.chunked(3).forEachIndexed { rowIndex, section ->
+            if (rowIndex > 0) gap(13)
+            put(row().apply {
+                gravity = Gravity.TOP
+                section.forEachIndexed { index, cover ->
+                    if (index > 0) cardGap(this, 13)
+                    flex(cover)
+                }
+            })
+        }
     }
 
     private fun UiKit.offerPage(kind: ScratchKind) = page {
@@ -458,7 +503,7 @@ internal class LotteryActivity : ResortActivity() {
                     gap(6)
                 }
                 expandTableArea(this, ScratchBoard(context, ticket, ::scratchChanged).also { scratchBoard = it }, when (ticket.kind) {
-                    ScratchKind.LEGACY -> if (slim) 174 else 207
+                    ScratchKind.LEGACY, ScratchKind.STARS -> if (slim) 204 else 240
                     ScratchKind.TREASURE -> if (slim) 218 else 270
                     else -> if (slim) 160 else 204
                 })
@@ -494,7 +539,7 @@ internal class LotteryActivity : ResortActivity() {
 
     private fun UiKit.footer(): View? = when (tab) {
         Tab.DRAW -> buyBar(
-            if (account.balance < LotteryRules.PRICE) "可用筹码不足" else "顺序全中 · 概率 1/1,000",
+            if (account.balance < LotteryRules.PRICE) "可用筹码不足" else "${game.title} · 本地模拟",
             LotteryRules.PRICE, ::confirmDraw,
         )
         Tab.INSTANT -> {
@@ -520,6 +565,8 @@ internal class LotteryActivity : ResortActivity() {
             }
         }
         Tab.WALLET -> if (activeReceipt != null) actionBar("票根保存在本地", "返回选号", Glyph.BACK) {
+            activeReceipt?.let { game = it.pick.game }
+            reconcile()
             selectTab(Tab.DRAW)
         } else null
     }
@@ -556,22 +603,24 @@ internal class LotteryActivity : ResortActivity() {
     }
 
     private fun canBuyDraw() = windowState.phase == LotteryPhase.SELLING && snapshot.saved &&
-        numbers.all { it in 0..9 } && account.balance >= LotteryRules.PRICE && restMillis == 0L
+        selection != null && account.balance >= LotteryRules.PRICE && restMillis == 0L
 
-    private fun canBuyScratch(kind: ScratchKind) = account.balance >= kind.price && restMillis == 0L && openScratch == null
+    private fun canBuyScratch(kind: ScratchKind) = snapshot.saved && account.balance >= kind.price && restMillis == 0L && openScratch == null
 
     private fun confirmDraw() {
         if (!canBuyDraw() || confirmation?.isShowing == true) return
-        val digits = numbers.joinToString("")
+        val pick = selection ?: return
         val drawAt = windowState.period.drawAt
         val request = UUID.randomUUID().toString()
-        confirm("确认三位直选", "$digits\n${LotteryRules.date(drawAt)} 20:00（北京时间）\n扣除 10 筹码") {
-            val change = ChipAccount.buyLottery(this, request, digits.toInt(), drawAt)
+        confirm("确认${pick.game.title}", "${pick.display()}\n${LotteryRules.timestamp(drawAt)}（北京时间）\n本地模拟 · 扣除 10 筹码") {
+            val change = ChipAccount.buyLottery(this, request, pick, drawAt)
             reconcile()
             val ticket = change.ticket
             if (ticket != null) {
-                numbers.fill(-1)
-                cursor = 0
+                if (pick.game == DrawGame.THREE) {
+                    numbers.fill(-1)
+                    cursor = 0
+                } else picks.remove(pick.game)
                 tab = Tab.WALLET
                 filter = Filter.DRAW
                 receiptId = ticket.id
@@ -606,7 +655,7 @@ internal class LotteryActivity : ResortActivity() {
     }
 
     private fun confirm(title: String, message: String, buy: () -> Unit) {
-        confirmation = MaterialAlertDialogBuilder(this)
+        confirmation = ResortDialog(this)
             .setTitle(title)
             .setMessage(message)
             .setNegativeButton("取消", null)
@@ -671,7 +720,7 @@ internal class LotteryActivity : ResortActivity() {
             }
             if (filter != Filter.SCRATCH) ledger.tickets.forEach { ticket ->
                 val date = LotteryRules.date(ticket.drawAt)
-                add(TicketRow(ticket.purchasedAt, LotteryRules.format(ticket.number), "$date · ${drawStatus(ticket)}",
+                add(TicketRow(ticket.purchasedAt, ticket.pick.game.title, "${ticket.pick.display()}\n$date · ${drawStatus(ticket)}",
                     Palette.red, "定时") {
                     receiptId = ticket.id
                     refresh()
@@ -687,27 +736,11 @@ internal class LotteryActivity : ResortActivity() {
                 put(walletRow(entry))
             }
         })
-        if (rows.size < 4) {
+        if (rows.isEmpty()) {
             gap(12)
-            expandTableArea(this, row().apply {
-                val kinds = when (filter) {
-                    Filter.DRAW -> listOf(null)
-                    Filter.SCRATCH -> NEW_TICKETS
-                    Filter.ALL -> listOf(null, ScratchKind.TRIPLE)
-                }
-                kinds.forEachIndexed { index, kind ->
-                    if (index > 0) cardGap(this, 8)
-                    flex(column().apply {
-                        expandTableArea(this, LotteryTicketArt(context, kind), 96)
-                        put(text(kind?.title ?: "三位直选", 14f, bold = true, gravity = Gravity.CENTER), MATCH, 48)
-                        press({
-                            tab = if (kind == null) Tab.DRAW else Tab.INSTANT
-                            offer = kind
-                            refresh()
-                        }, kind?.title ?: "三位直选", fill = Palette.card)
-                    })
-                }
-            })
+            put(button("前往定期开奖", Glyph.NEXT) { selectTab(Tab.DRAW) }, MATCH, 48)
+            gap(8)
+            put(button("挑一张即开票", Glyph.NEXT) { selectTab(Tab.INSTANT) }, MATCH, 48)
         }
         if (rows.size > shownTickets) put(textButton("显示更多") {
             shownTickets += PAGE_SIZE
@@ -733,55 +766,65 @@ internal class LotteryActivity : ResortActivity() {
     private fun UiKit.receiptPage(ticket: LotteryTicket) = page {
         put(backLink("我的彩票"))
         gap(5)
-        val result = ledger.results[ticket.drawAt]
-        val chosen = LotteryRules.format(ticket.number)
-        val actual = result?.let(LotteryRules::format)
+        val result = ledger.results[ticket.slot]
+        val pick = ticket.pick
+        val payout = result?.let(pick::payout)
         expandTableArea(this, split(ticketPaper {
-            put(ticketBand("三位直选票根", shortId(ticket.id), Palette.red))
-            expandTableArea(this, column().apply {
+            put(ticketBand("${pick.game.title}票根", shortId(ticket.id), Palette.red))
+            put(column().apply {
                 pad(12, 11)
                 put(label("我的号码", 11f, Palette.muted))
-                gap(5)
-                expandTableArea(this, row().apply {
-                    chosen.forEachIndexed { index, value ->
-                        if (index > 0) gap(5)
-                        val match = actual?.get(index) == value
-                        flex(text(value.toString(), 34f, if (match) Palette.card else Palette.ink, bold = true,
-                            mono = true, gravity = Gravity.CENTER).apply {
-                            setBackgroundColor(if (match) Palette.red else Palette.panel)
+                gap(6)
+                val values = pick.tokens()
+                put(row().apply {
+                    values.forEachIndexed { i, value ->
+                        if (i > 0) gap(3)
+                        val bonus = pick.game != DrawGame.THREE && i >= pick.main.size
+                        val match = when {
+                            result == null -> false
+                            pick.game == DrawGame.THREE -> result.display()[i].toString() == value
+                            bonus -> value.toInt() in result.extra
+                            else -> value.toInt() in result.main
+                        }
+                        val special = bonus || pick.game == DrawGame.SIX && result?.extra?.contains(value.toInt()) == true
+                        val tint = pick.game.zoneColor(special)
+                        val highlight = match || pick.game == DrawGame.SIX && special
+                        flex(text(value, if (values.size > 3) 15f else 32f, if (highlight) Palette.card else if (special) tint else Palette.ink,
+                            bold = true, mono = true, gravity = Gravity.CENTER).apply {
+                            setBackgroundColor(if (highlight) tint else Palette.panel)
                         })
                     }
-                }, 59)
+                }, MATCH, 52)
             })
             put(TicketPerforation(context), MATCH, 12)
-            expandTableArea(this, ticketLine("票价", "10 筹码"))
-            expandTableArea(this, ticketLine("开奖时间 · 北京", LotteryRules.timestamp(ticket.drawAt)))
+            put(ticketLine("票价", "10 筹码"))
+            put(ticketLine("开奖时间 · 北京", LotteryRules.timestamp(ticket.drawAt)))
         }, ticketPaper {
             put(ticketBand("开奖回执", drawStatus(ticket)))
-            expandTableArea(this, ticketLine("开奖号码", actual ?: "待开奖"))
+            put(ticketLine("开奖号码", result?.display() ?: "待开奖"))
+            if (result != null) put(ticketLine("命中", pick.hits(result)))
             rule(Palette.line)
-            val payout = if (result == ticket.number) LotteryRules.PAYOUT else 0L
-            expandTableArea(this, ticketLine("返还", if (result == null) "待开奖" else "${amount(payout)} 筹码"))
-            if (result != null) expandTableArea(this, ticketLine("净输赢", "${signedAmount(payout - LotteryRules.PRICE)} 筹码"))
+            put(ticketLine("返还", if (payout == null) "待开奖" else "${amount(payout)} 筹码"))
+            if (payout != null) put(ticketLine("净输赢", signedAmount(payout - LotteryRules.PRICE)))
         }))
     }
 
-    private fun drawStatus(ticket: LotteryTicket) = when (ledger.results[ticket.drawAt]) {
-        null -> "待开奖"
-        ticket.number -> "已发奖"
-        else -> "未中奖"
+    private fun drawStatus(ticket: LotteryTicket): String {
+        val result = ledger.results[ticket.slot] ?: return "待开奖"
+        val payout = ticket.pick.payout(result)
+        return if (payout > 0) "已返还 ${amount(payout)} 筹码" else "未中奖"
     }
 
     private fun showHelp() {
         val scratchKind = currentScratch?.kind ?: offer
         val message = when (tab) {
-            Tab.DRAW -> "每注 10 筹码。每天北京时间 19:59 停售，20:00 开奖。三个数字和顺序全中返还 9,000 筹码，" +
-                "中奖概率 1/1,000。关闭应用后，下次打开会补处理持票期次。"
+            Tab.DRAW -> "${game.title} · ${game.rule}\n\n每注 10 筹码。每天北京时间 ${game.hour}:00 开奖，提前一分钟停售。" +
+                "本机独立模拟开奖，时间与奖级均为游戏设定，不接入真实彩票。关闭应用后，下次打开会补处理持票期次。"
             Tab.INSTANT -> (scratchKind?.rule ?: "先挑票种，查看奖级和概率，再确认购票。") +
                 "\n\n手指可拖动刮开涂层，也可逐格点按或全部揭晓。未刮完的票保存在票夹。"
             Tab.WALLET -> "点开票根可查看开奖号码或已经揭晓的票面。未刮完的即开票也能接着玩。"
         }
-        MaterialAlertDialogBuilder(this).setTitle("彩票规则").setMessage(message)
+        ResortDialog(this).setTitle("彩票规则").setMessage(message)
             .setPositiveButton("关闭", null).show()
     }
 
@@ -796,7 +839,7 @@ internal class LotteryActivity : ResortActivity() {
 
     private companion object {
         const val PAGE_SIZE = 24
-        val NEW_TICKETS = listOf(ScratchKind.TRIPLE, ScratchKind.ROOM, ScratchKind.TREASURE)
+        val NEW_TICKETS = ScratchKind.entries.filter { it != ScratchKind.LEGACY }
         val TABS = listOf(TableTab("定期开奖", Glyph.ROAD), TableTab("即开票", Glyph.CARDS), TableTab("我的彩票", Glyph.LIST))
     }
 }

@@ -71,19 +71,12 @@ internal class CatSurvey(private val activity: ChipSessionActivity, private val 
         when (v) {
             is BayView -> CatSpace.ledge("bay", l, t, l+w, b, dp, 1.4f*dp)?.let { rails.add(it) }
             is CatWindow -> {
-                val unit = minOf(w/153f, v.pixel*1.65f, 4.1f*dp)
+                val unit = minOf(w/208f, v.pixel*1.65f, 4.1f*dp)
                 if (unit > 0f) rails.add(CatSpace("window", l, t, l+w, b, t+v.sill, unit, t+v.balcony))
             }
             is ResortIllustration -> {
-                // Continue a little below the illustration's rule. The left edge
-                // of the detail column stays text-safe, even when the deck slides.
-                val bleed = min(32*dp, r.height()*.13f)
-                val wide = (activity.resources.configuration.screenWidthDp >= 590 &&
-                    layer.width > layer.height * 1.18 && ResortPreferences(activity).twoPanes)
-                val tail = if (wide) 0f else bleed
-                val xmax = if (wide) l+w else l+w*.97f
-                val xmin = if (wide) l else l+w*.57f
-                CatSpace.ledge("deck", xmin, t, xmax, b+tail, dp, if (wide) 1.72f*dp else 1.4f*dp, tail)
+                // Keep paws inside the illustration so the full width is safe above the labels.
+                CatSpace.ledge("deck", l, t, l+w, b, dp, min(w/205f, 1.72f*dp))
                     ?.let { rails.add(it) }
             }
             is BarStage -> if (!v.isClickable && r.height() > dp*110) {

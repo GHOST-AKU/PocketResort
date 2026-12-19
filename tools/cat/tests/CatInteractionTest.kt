@@ -119,7 +119,7 @@ class CatInteractionTest {
                 assertEquals(CatPose.SMILE,action(layer))
             }
             if (i==112) {
-                val button=views(root).filterIsInstance<Button>().single { it.contentDescription=="唤它过来" }
+                val button=views(root).filterIsInstance<Button>().single { it.contentDescription=="唤过来" }
                 val (a,b)=position(button)
                 tap(root,a,b)
                 assertEquals(CatPose.PERK,action(layer))

@@ -19,7 +19,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.text.NumberFormat
 import java.util.Locale
 import app.swiss.baccarat.table.Palette
@@ -525,7 +524,7 @@ internal class SicBoActivity : ResortActivity() {
     }
 
     private fun showHelp() {
-        MaterialAlertDialogBuilder(this)
+        ResortDialog(this)
             .setTitle("骰宝玩法")
             .setMessage(
                 "先选虚拟筹码面额，再点想押的选项。可同时押多项，重复点按可加注。清空退回本局筹码，重下复制上一局注单。\n\n" +
@@ -555,7 +554,7 @@ internal class SicBoActivity : ResortActivity() {
                 appendLine("第 ${format(round.number)} 局  ·  ${round.dice.faces.joinToString("、")}  ·  ${round.dice.sum} 点  ·  ${signed(round.net)}")
             }
         }.trimEnd()
-        MaterialAlertDialogBuilder(this)
+        ResortDialog(this)
             .setTitle("骰宝记录")
             .setMessage(details)
             .setPositiveButton("关闭", null)

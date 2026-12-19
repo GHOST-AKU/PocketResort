@@ -4,6 +4,15 @@ import app.swiss.baccarat.CatPose.*
 import kotlin.math.*
 import kotlin.random.Random
 
+internal enum class CatPlay(val title: String, val response: String) {
+    CALL("唤过来", "竖起耳朵，朝你跑来。"),
+    PET("摸摸头", "眯起眼睛，轻轻蹭了蹭你的手。"),
+    ROLL("打个滚", "翻过身来，露出了肚皮。"),
+    JUMP("跳栏杆", "在窗台和栏杆之间轻巧地一跃。"),
+    WASH("洗洗脸", "舔了舔爪子，认真地擦起脸来。"),
+    NAP("哄入睡", "打了个哈欠，蜷成一团。")
+}
+
 /** A short choreography queue. Only this class makes behavioural choices.
  * Calls here cannot roll a gift or change the table timer. */
 internal class CatLife(
@@ -212,11 +221,41 @@ internal class CatLife(
         memory.asleep = false
         sleepAt = now + 34_000
         x = at.coerceIn(zone.start, zone.end)
-        y = above.coerceIn(zone.top + 56 * zone.scale, zone.floor)
+        y = above.coerceIn(minOf(zone.top + 56 * zone.scale, zone.floor), zone.floor)
         add(JUMP, 545, x, zone.closest(above))
         add(TOUCH, 820)
         add(SIT, 1920)
         if (!resident) leave()
+    }
+
+    fun play(now: Long, game: CatPlay) {
+        val zone = surface ?: return
+        if (!resident || reduced || zone.small) return
+        if (game == CatPlay.CALL) return call(now)
+        interrupt(now)
+        if (memory.asleep && game != CatPlay.NAP) add(WAKE, 530)
+        memory.asleep = false
+        sleepAt = now + 38_000
+        when (game) {
+            CatPlay.PET -> { add(TOUCH, 850); add(SMILE, 1100) }
+            CatPlay.ROLL -> { add(SETTLE, 320); add(ROLL, 1500); add(SETTLE, 400, reverse = true) }
+            CatPlay.JUMP -> {
+                val dest = zone.x(if (x > zone.x(.5f)) .23f else .77f)
+                add(PERK, 360)
+                add(JUMP, 870, dest, if (zone.closest(y) == zone.floor) zone.rail else zone.floor)
+                add(SMILE, 850)
+            }
+            CatPlay.WASH -> add(WASH, 2450)
+            CatPlay.NAP -> {
+                memory.asleep = true
+                add(YAWN, 1150)
+                add(LOAF, 670)
+                add(SLEEP, 12_000, loops = 4)
+                return
+            }
+            CatPlay.CALL -> return
+        }
+        add(SIT, 1600)
     }
 
     fun call(now: Long) {

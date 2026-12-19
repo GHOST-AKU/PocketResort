@@ -88,6 +88,29 @@ class CatScan {
         }
     }
 
+    @Test fun legacyDuplicatesStayInHistoryWithoutAnotherDebit() {
+        oldFile(3)
+        val previous = ChipAccount.rewards(app)
+        assertTrue(previous.hasCat)
+        assertEquals(RedemptionResult.ALREADY_OWNED, ChipAccount.redeem(app, Reward.CAT))
+        assertEquals(previous, ChipAccount.rewards(app))
+    }
+
+    @Test fun profileChangesStaySeparateFromTheWallet() {
+        oldFile()
+        val previous = ChipAccount.rewards(app)
+        val preferences = ResortPreferences(app)
+        preferences.catName = "  阿福  "
+        for (coat in CatCoat.entries) {
+            preferences.coat = coat
+            assertEquals(coat, ResortPreferences(app).coat)
+            assertEquals("阿福", ResortPreferences(app).catName)
+        }
+        preferences.catName = " "
+        assertEquals("小满", ResortPreferences(app).catName)
+        assertEquals(previous, ChipAccount.rewards(app))
+    }
+
     @Test fun realAccountOldAndNewWallets() {
         oldFile(0)
         assertFalse(ChipAccount.rewards(app).hasCat)
@@ -95,10 +118,10 @@ class CatScan {
         assertNull(noCat.get().catLayer)
         noCat.pause().stop().destroy()
         assertEquals(RedemptionResult.SUCCESS,ChipAccount.redeem(app,Reward.CAT))
-        assertEquals(RedemptionResult.SUCCESS,ChipAccount.redeem(app,Reward.CAT))
+        assertEquals(RedemptionResult.ALREADY_OWNED,ChipAccount.redeem(app,Reward.CAT))
         val balance=ChipAccount.balance(app)
-        assertEquals(998812L - 2*88800L,balance)
-        assertEquals(2L,ChipAccount.rewards(app).owned(Reward.CAT))
+        assertEquals(998812L - 88800L,balance)
+        assertEquals(1L,ChipAccount.rewards(app).owned(Reward.CAT))
         val account=ChipAccount.enter(app,"a",null,{it},{it})
         val gift=CatFind(1,1_700_000_000_000,3,Corner.CARPET)
         assertTrue(ChipAccount.recordFind(account,gift))
@@ -127,7 +150,7 @@ class CatScan {
         lobby.pause().resume()
         assertEquals(balance+700,ChipAccount.balance(app))
         lobby.pause().stop().destroy()
-        assertEquals(2L,ChipAccount.rewards(app).owned(Reward.CAT))
+        assertEquals(1L,ChipAccount.rewards(app).owned(Reward.CAT))
     }
 
     @Test fun hiddenOrStillCatKeepsTheGiftAndAccessibleNotice() {

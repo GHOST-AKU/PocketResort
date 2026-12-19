@@ -13,6 +13,9 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 internal fun ScratchKind.ticketInk() = when (this) {
+    ScratchKind.STARS -> 0xff352c61.toInt()
+    ScratchKind.SUM -> 0xff165073.toInt()
+    ScratchKind.EXPRESS -> 0xff8c321d.toInt()
     ScratchKind.ROOM -> 0xff674626.toInt()
     ScratchKind.TREASURE -> 0xff21564d.toInt()
     else -> Palette.red
@@ -53,7 +56,7 @@ internal fun ScratchRoute.stops(): List<TreasureStop> = when (this) {
 
 internal class LotteryTicketArt(
     context: Context,
-    private val kind: ScratchKind?,
+    private val kind: ScratchKind,
     private val route: ScratchRoute = ScratchRoute.REEF,
     private val chart: Boolean = false,
 ) : View(context) {
@@ -69,14 +72,13 @@ internal class LotteryTicketArt(
     }
 
     override fun onDraw(canvas: Canvas) {
-        if (kind == null) {
-            clock(canvas)
-            return
-        }
         if (width == 0 || height == 0) return
         canvas.save()
         canvas.scale(width / 320f, height / 128f)
         when (kind) {
+            ScratchKind.STARS -> constellation(canvas)
+            ScratchKind.SUM -> summit(canvas)
+            ScratchKind.EXPRESS -> express(canvas)
             ScratchKind.ROOM -> hotel(canvas)
             ScratchKind.TREASURE -> island(canvas)
             else -> stamps(canvas)
@@ -84,30 +86,78 @@ internal class LotteryTicketArt(
         canvas.restore()
     }
 
-    private fun clock(canvas: Canvas) {
-        canvas.drawColor(Palette.ink)
-        canvas.save()
-        canvas.translate(width * .57f, height * .53f)
-        val scale = minOf(width * .4f, height * .46f) / 38f
-        canvas.scale(scale, scale)
-        for (radius in listOf(18f, 29f, 37f)) {
-            outline(0xff82766a.toInt(), 1f)
-            canvas.drawCircle(0f, 0f, radius, paint)
+    private fun constellation(canvas: Canvas) {
+        canvas.drawColor(kind.ticketInk())
+        outline(0x45fffbdf, 1f)
+        repeat(13) { canvas.drawLine(it * 30f, 0f, it * 30f - 50f, 128f, paint) }
+        outline(0xffd4caff.toInt(), 2f)
+        canvas.drawLines(floatArrayOf(0f,92f,74f,42f, 74f,42f,158f,73f,
+            158f,73f,238f,30f, 238f,30f,320f,87f), paint)
+        for ((x,y) in listOf(74f to 42f,158f to 73f,238f to 30f,38f to 106f,280f to 97f)) {
+            canvas.save()
+            canvas.translate(x,y)
+            canvas.scale(1f,aspectCorrection.coerceAtMost(1.3f))
+            val size = if (x == 158f) 35f else 12f
+            filled(if (size > 20) 0xffffd26c.toInt() else Palette.card)
+            star(canvas,0f,0f,size,size*.38f)
+            canvas.restore()
         }
-        for (tick in 0 until 24) {
-            val angle = (tick * PI / 12).toFloat()
-            val dx = cos(angle)
-            val dy = sin(angle)
-            outline(if (tick % 6 == 0) Palette.onRed else 0xff82766a.toInt(), 1.25f)
-            canvas.drawLine(dx * 32f, dy * 32f, dx * 37f, dy * 37f, paint)
-        }
+    }
+
+    private fun summit(canvas: Canvas) {
+        canvas.drawColor(0xffacd5de.toInt())
         filled(Palette.red)
-        canvas.drawCircle(0f, 0f, 7f, paint)
-        outline(Palette.onRed, 1.9f)
-        canvas.drawLine(0f, 0f, 0f, -25f, paint)
-        canvas.drawLine(0f, 0f, -17f, 10f, paint)
-        filled(Palette.card)
-        canvas.drawCircle(0f, 0f, 2.4f, paint)
+        canvas.save()
+        canvas.translate(218f,38f)
+        canvas.scale(1f,aspectCorrection)
+        canvas.drawCircle(0f,0f,27f,paint)
+        canvas.restore()
+        for ((x,y) in listOf(47f to 45f,255f to 53f,145f to 10f)) {
+            path.rewind()
+            path.moveTo(x - 125,128f)
+            path.lineTo(x,y)
+            path.lineTo(x + 114,128f)
+            path.close()
+            filled(if (y == 10f) kind.ticketInk() else 0xff477795.toInt())
+            canvas.drawPath(path,paint)
+            canvas.save()
+            canvas.clipPath(path)
+            filled(0x55041a30)
+            canvas.drawRect(x,y,320f,128f,paint)
+            path.rewind()
+            path.moveTo(x-100,y+43)
+            path.lineTo(x-14,y+28)
+            path.lineTo(x,y+47)
+            path.lineTo(x+15,y+25)
+            path.lineTo(x+95,y+55)
+            path.lineTo(x,y-20)
+            path.close()
+            filled(0xfffff9e9.toInt())
+            canvas.drawPath(path,paint)
+            canvas.restore()
+        }
+    }
+
+    private fun express(canvas: Canvas) {
+        canvas.drawColor(0xffecad53.toInt())
+        filled(kind.ticketInk())
+        for (i in 0..4) canvas.drawRect(0f,18f+i*18,190f-i*21,22f+i*18,paint)
+        canvas.drawRect(0f,105f,320f,112f,paint)
+        filled(0xfffff6df.toInt())
+        path.rewind()
+        path.moveTo(25f,34f)
+        path.lineTo(186f,34f)
+        path.cubicTo(246f,34f,303f,78f,304f,93f)
+        path.lineTo(25f,93f)
+        path.close()
+        canvas.drawPath(path,paint)
+        canvas.save()
+        canvas.clipPath(path)
+        filled(0xff202832.toInt())
+        for (i in 0..4) canvas.drawRect(35f+i*33,47f,59f+i*33,66f,paint)
+        canvas.drawRect(202f,44f,300f,66f,paint)
+        filled(Palette.red)
+        canvas.drawRect(0f,77f,320f,87f,paint)
         canvas.restore()
     }
 

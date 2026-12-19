@@ -22,6 +22,9 @@ internal enum class ScratchKind(
     TRIPLE(1, "度假村三连", "RESORT TRIO", "刮出三枚相同的印章，按印章兑奖。", 6),
     ROOM(2, "幸运房号", "LUCKY ROOM", "先刮出钥匙房号，再找五扇门中与它同号的一扇。命中楼层决定返还。", 6),
     TREASURE(3, "海岛寻宝", "ISLAND TREASURE", "选一条航线，刮开沿途四个宝箱。每个宝箱的筹码相加就是本票返还。", 4),
+    STARS(4, "星轨连线", "STAR LINES", "刮出整行、整列或对角线的三颗星即连线。交叉的星可以重复计线。", 9),
+    SUM(5, "雪峰 21", "SUMMIT 21", "将六块路标上的数字相加。总和 18 至 21 有奖，超过 21 不中奖。", 6),
+    EXPRESS(6, "倍数快车", "EXPRESS", "每列上方的筹码乘以下方倍数，再把三列的结果相加。", 6),
 }
 
 internal enum class ScratchRoute(val caption: String) {
@@ -34,7 +37,29 @@ internal object ScratchRules {
     private val stampPrizes = listOf(10, 20, 50, 250)
     private val rooms = (2..8).flatMap { floor -> (1..12).map { floor * 100 + it } }
 
+    val lines = listOf(
+        listOf(0, 1, 2), listOf(3, 4, 5), listOf(6, 7, 8),
+        listOf(0, 3, 6), listOf(1, 4, 7), listOf(2, 5, 8),
+        listOf(0, 4, 8), listOf(2, 4, 6),
+    )
+    private val patterns by lazy {
+        (0 until 512).map { mask -> List(9) { mask shr it and 1 } }
+            .groupBy { cells -> lines.count { line -> line.all { cells[it] == 1 } }.coerceAtMost(4) }
+    }
+
     fun tiers(kind: ScratchKind): List<ScratchTier> = when (kind) {
+        ScratchKind.STARS -> listOf(
+            ScratchTier(0, 60, "没有连线"), ScratchTier(10, 25, "1 条线"),
+            ScratchTier(20, 10, "2 条线"), ScratchTier(50, 4, "3 条线"), ScratchTier(250, 1, "4 条及以上"),
+        )
+        ScratchKind.SUM -> listOf(
+            ScratchTier(0, 50, "低于 18 或超出 21"), ScratchTier(5, 24, "合计 18"),
+            ScratchTier(15, 16, "合计 19"), ScratchTier(35, 8, "合计 20"), ScratchTier(130, 2, "合计 21"),
+        )
+        ScratchKind.EXPRESS -> listOf(
+            ScratchTier(0, 40, "三列均为零"), ScratchTier(4, 25, "合计 4"), ScratchTier(8, 20, "合计 8"),
+            ScratchTier(20, 10, "合计 20"), ScratchTier(50, 4, "合计 50"), ScratchTier(240, 1, "合计 240"),
+        )
         ScratchKind.LEGACY -> emptyList()
         ScratchKind.TRIPLE -> listOf(
             ScratchTier(0, 60, "未成三连"),
@@ -93,6 +118,29 @@ internal object ScratchRules {
                 val cuts = (List(kind.cells - 1) { next(prize + 1) } + listOf(0, prize)).sorted()
                 shuffled(cuts.zipWithNext { left, right -> right - left }, next)
             }
+            ScratchKind.STARS -> {
+                val count = tiers(kind).indexOfFirst { it.chips == prize }
+                val pool = patterns.getValue(count)
+                pool[next(pool.size)]
+            }
+            ScratchKind.SUM -> {
+                val tier = tiers(kind).indexOfFirst { it.chips == prize }
+                var total = if (tier > 0) 17 + tier else if (next(2) == 0) 10 + next(8) else 22 + next(9)
+                shuffled(List(6) { i ->
+                    val low = maxOf(1, total - (5 - i) * 6)
+                    val high = minOf(6, total - (5 - i))
+                    (low + next(high - low + 1)).also { total -= it }
+                }, next)
+            }
+            ScratchKind.EXPRESS -> {
+                val cuts = listOf(0, next(prize + 1), next(prize + 1), prize).sorted()
+                val totals = cuts.zipWithNext { a, b -> b - a }
+                val factors = totals.map { total ->
+                    val factors = (1..5).filter { total % it == 0 }
+                    factors[next(factors.size)]
+                }
+                totals.zip(factors) { value, factor -> value / factor } + factors
+            }
             ScratchKind.LEGACY -> error("Legacy tickets can only be restored")
         }
         check(payoutFor(kind, faces) == prize)
@@ -103,6 +151,21 @@ internal object ScratchRules {
     fun payoutFor(kind: ScratchKind, faces: List<Int>, target: Int = -1): Int? {
         if (faces.size != kind.cells || (kind != ScratchKind.LEGACY && target != -1)) return null
         return when (kind) {
+            ScratchKind.STARS -> {
+                if (faces.any { it !in 0..1 }) return null
+                val count = lines.count { line -> line.all { faces[it] == 1 } }
+                tiers(kind)[minOf(count, 4)].chips
+            }
+            ScratchKind.SUM -> {
+                if (faces.any { it !in 1..6 }) return null
+                val total = faces.sum()
+                if (total in 18..21) tiers(kind)[total - 17].chips else 0
+            }
+            ScratchKind.EXPRESS -> {
+                if (faces.take(3).any { it !in 0..240 } || faces.drop(3).any { it !in 1..5 }) return null
+                val total = (0..2).sumOf { faces[it] * faces[it + 3] }
+                total.takeIf { tiers(kind).any { tier -> tier.chips == total } }
+            }
             ScratchKind.LEGACY -> {
                 if (target !in ScratchSymbol.entries.indices || faces.any { it !in ScratchSymbol.entries.indices }) {
                     return null
@@ -185,6 +248,14 @@ internal data class ScratchTicket(
     fun isMatch(cell: Int, masks: List<Long> = coating): Boolean {
         if (masks[cell] != ScratchCoating.FULL) return false
         return when (kind) {
+            ScratchKind.STARS -> ScratchRules.lines.any { line ->
+                cell in line && line.all { masks[it] == ScratchCoating.FULL && faces[it] == 1 }
+            }
+            ScratchKind.SUM -> masks.all { it == ScratchCoating.FULL } && award > 0
+            ScratchKind.EXPRESS -> {
+                val col = cell % 3
+                masks[col] == ScratchCoating.FULL && masks[col + 3] == ScratchCoating.FULL && faces[col] > 0
+            }
             ScratchKind.LEGACY -> faces[cell] == target
             ScratchKind.TRIPLE -> faces.indices.count {
                 masks[it] == ScratchCoating.FULL && faces[it] == faces[cell]

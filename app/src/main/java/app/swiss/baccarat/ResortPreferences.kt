@@ -4,6 +4,12 @@ import android.content.Context
 
 internal data class ResortOptions(val motion: Boolean, val haptics: Boolean, val twoPanes: Boolean)
 
+internal enum class CatCoat(val title: String, val atlas: Int) {
+    GINGER("橘白", R.drawable.living_cat),
+    INDIGO("墨蓝", R.drawable.living_cat_indigo),
+    CREAM("奶油", R.drawable.living_cat_cream)
+}
+
 internal class ResortPreferences(context: Context) {
     private val shared = context.getSharedPreferences("resort_settings", Context.MODE_PRIVATE)
     private val baccarat = context.getSharedPreferences("baccarat", Context.MODE_PRIVATE)
@@ -12,6 +18,17 @@ internal class ResortPreferences(context: Context) {
     var motion: Boolean
         get() = shared.getBoolean("motion", baccarat.getBoolean("motion", true))
         set(value) { shared.edit().putBoolean("motion", value).apply() }
+
+    var catName: String
+        get() = shared.getString("cat_name", null).orEmpty().ifBlank { "小满" }
+        set(value) {
+            val clean = value.filterNot { it.isISOControl() }.trim()
+            shared.edit().putString("cat_name", clean).apply()
+        }
+
+    var coat: CatCoat
+        get() = CatCoat.entries.firstOrNull { it.name == shared.getString("cat_coat", null) } ?: CatCoat.GINGER
+        set(value) { shared.edit().putString("cat_coat", value.name).apply() }
 
     var showCat: Boolean
         get() = shared.getBoolean("show_cat", true)
