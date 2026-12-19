@@ -195,6 +195,9 @@ internal class ScratchBoard(
     }
 
     private fun faceLabel(index: Int): String = when (ticket.kind) {
+        ScratchKind.STARS -> if (ticket.faces[index] == 1) "星星" else "空格"
+        ScratchKind.SUM -> "${ticket.faces[index]} 点"
+        ScratchKind.EXPRESS -> if (index < 3) "${ticket.faces[index]} 筹码" else "${ticket.faces[index]} 倍"
         ScratchKind.ROOM -> ticket.faces[index].toString()
         ScratchKind.TREASURE -> if (ticket.faces[index] > 0) "+${ticket.faces[index]} 筹码" else "空箱"
         else -> ScratchSymbol.entries[ticket.faces[index]].title
@@ -209,6 +212,7 @@ internal class ScratchBoard(
         private var mask = 0L
         private var match = false
         private val label = when (ticket.kind) {
+            ScratchKind.EXPRESS -> "第 ${index % 3 + 1} 列" + if (index < 3) "筹码" else "倍数"
             ScratchKind.ROOM -> if (index == 0) "钥匙房号" else "房门 $index"
             ScratchKind.TREASURE -> "宝箱 ${index + 1}"
             else -> "第 ${index + 1} 格"
@@ -249,6 +253,9 @@ internal class ScratchBoard(
             val tinted = if (match) Palette.card else tone
             val value = ticket.faces[index]
             val face = when (ticket.kind) {
+                ScratchKind.STARS -> if (value == 1) "★" else "·"
+                ScratchKind.SUM -> value.toString()
+                ScratchKind.EXPRESS -> if (index < 3) "$value" else "×$value"
                 ScratchKind.ROOM -> value.toString()
                 ScratchKind.TREASURE -> if (value == 0) "空箱" else "+$value"
                 else -> ScratchSymbol.entries[value].face
@@ -256,6 +263,8 @@ internal class ScratchBoard(
             print(canvas, face, w / 2, h * .53f, minOf(h * .36f, 32 * density), tinted, mono = face.first().isDigit() ||
                 face.startsWith("+"), maxWidth = w - 12 * density)
             val note = when (ticket.kind) {
+                ScratchKind.EXPRESS -> if (index < 3) "筹码" else "倍数"
+                ScratchKind.SUM -> "点"
                 ScratchKind.ROOM -> label
                 ScratchKind.TREASURE -> if (value == 0) label else "筹码"
                 else -> faceLabel(index)
@@ -304,6 +313,7 @@ internal class ScratchBoard(
                 x += 5f * density
             }
             val seal = when (ticket.kind) {
+                ScratchKind.EXPRESS -> if (index < 3) "筹码" else "× ?"
                 ScratchKind.ROOM -> if (index == 0) "钥匙" else index.toString().padStart(2, '0')
                 ScratchKind.TREASURE -> "◇"
                 else -> "✳"

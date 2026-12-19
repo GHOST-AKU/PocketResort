@@ -30,11 +30,11 @@ class TimedServicesTest {
         val last = shanghai(4, 20, 0)
         val future = shanghai(5, 20, 0)
         val ledger = LotteryLedger(tickets = listOf(
-            LotteryTicket("first-a", 0, first - 64_000, first),
-            LotteryTicket("first-b", 0, first - 64_000, first),
-            LotteryTicket("first-c", 10, first - 64_000, first),
-            LotteryTicket("last", 107, last - 64_000, last),
-            LotteryTicket("future", 1, future - 64_000, future),
+            LotteryTicket("first-a", DrawPick.digits(0), first - 64_000, first),
+            LotteryTicket("first-b", DrawPick.digits(0), first - 64_000, first),
+            LotteryTicket("first-c", DrawPick.digits(10), first - 64_000, first),
+            LotteryTicket("last", DrawPick.digits(107), last - 64_000, last),
+            LotteryTicket("future", DrawPick.digits(1), future - 64_000, future),
         ))
         var calls = 0
         val at = ledger.advance(last) {
@@ -42,8 +42,9 @@ class TimedServicesTest {
             if (calls == 1) 0 else 701
         }
         assertEquals(2, calls)
-        assertEquals(2 * LotteryRules.PAYOUT, at.paid)
-        assertEquals(mapOf(first to 0, last to 701), at.ledger.results)
+        assertEquals(2 * 9_000 * CENTS_PER_CHIP, at.paid)
+        assertEquals(mapOf(DrawSlot(DrawGame.THREE, first) to DrawPick.digits(0),
+            DrawSlot(DrawGame.THREE, last) to DrawPick.digits(701)), at.ledger.results)
         assertEquals(future, at.ledger.nextPendingDraw)
         val buffer = ByteArrayOutputStream()
         DataOutputStream(buffer).use { it.writeLotteryLedger(at.ledger) }
@@ -57,11 +58,11 @@ class TimedServicesTest {
         val day = shanghai(1, 20, 0)
         val noTickets = LotteryLedger()
         assertTrue(noTickets.advance(day) { error("Missed draws without tickets are skipped") }.ledger.results.isEmpty())
-        assertTrue(noTickets.advance(day - 1, watchedDraw = day) { error("Not due") }.ledger.results.isEmpty())
-        val drawn = noTickets.advance(day, watchedDraw = day) { 123 }
+        assertTrue(noTickets.advance(day - 1, watchedDraw = DrawSlot(DrawGame.THREE, day)) { error("Not due") }.ledger.results.isEmpty())
+        val drawn = noTickets.advance(day, watchedDraw = DrawSlot(DrawGame.THREE, day)) { 123 }
         assertEquals(0L, drawn.paid)
-        assertEquals(mapOf(day to 123), drawn.ledger.results)
-        assertEquals(drawn.ledger, drawn.ledger.advance(day, watchedDraw = day) { error("Already drawn") }.ledger)
+        assertEquals(mapOf(DrawSlot(DrawGame.THREE, day) to DrawPick.digits(123)), drawn.ledger.results)
+        assertEquals(drawn.ledger, drawn.ledger.advance(day, watchedDraw = DrawSlot(DrawGame.THREE, day)) { error("Already drawn") }.ledger)
     }
 
     @Test fun loungeRestUsesMonotonicTimeOnTheSameBootAndExpiresAfterEightHours() {

@@ -87,11 +87,11 @@ internal object ChipAccount {
     fun syncLottery(
         context: Context,
         now: Long = System.currentTimeMillis(),
-        watchedDraw: Long? = null,
+        watchedDraw: DrawSlot? = null,
         draw: (Int) -> Int = NumberDraw::nextInt,
     ): LotterySnapshot {
         val app = context.applicationContext
-        val before = readAccount(app)
+        val before = readVerifiedAccount(app) ?: return LotterySnapshot(ChipSnapshot(0), saved = false)
         if (active?.context === app) return LotterySnapshot(before)
         return settleLottery(app, before, now, watchedDraw, draw)
     }
@@ -100,13 +100,13 @@ internal object ChipAccount {
     fun buyLottery(
         context: Context,
         id: String,
-        number: Int,
+        pick: DrawPick,
         drawAt: Long,
         clock: () -> Long = System::currentTimeMillis,
     ): LotterySale {
-        require(id.isNotEmpty() && id.length <= 64 && number in 0..999)
+        require(id.isNotEmpty() && id.length <= 64 && pick.valid(result = false))
         val app = context.applicationContext
-        val before = readAccount(app)
+        val before = readVerifiedAccount(app) ?: return LotterySale(LotterySaleStatus.SAVE_FAILED)
         before.lottery.tickets.firstOrNull { it.id == id }?.let { return LotterySale(LotterySaleStatus.BOUGHT, it) }
         if (active?.context === app) return LotterySale(LotterySaleStatus.TABLE_ACTIVE)
         if (LoungeStore.remainingMillis(app) > 0) return LotterySale(LotterySaleStatus.RESTING)
@@ -115,12 +115,12 @@ internal object ChipAccount {
         val settled = settleLottery(app, before, now, null, NumberDraw::nextInt)
         if (!settled.saved) return LotterySale(LotterySaleStatus.SAVE_FAILED)
         val account = settled.account
-        val window = LotteryRules.window(now, account.lottery.sealedThrough)
+        val window = LotteryRules.window(now, account.lottery.sealedThrough, pick.game)
         if (window.phase != LotteryPhase.SELLING) return LotterySale(LotterySaleStatus.CLOSED)
         if (window.period.drawAt != drawAt) return LotterySale(LotterySaleStatus.PERIOD_CHANGED)
         if (account.balance < LotteryRules.PRICE) return LotterySale(LotterySaleStatus.INSUFFICIENT)
 
-        val ticket = LotteryTicket(id, number, now, drawAt)
+        val ticket = LotteryTicket(id, pick, now, drawAt)
         val after = account.copy(
             balance = account.balance - LotteryRules.PRICE,
             lottery = account.lottery.copy(tickets = listOf(ticket) + account.lottery.tickets),
@@ -130,7 +130,7 @@ internal object ChipAccount {
     }
 
     private fun settleLottery(
-        app: Context, before: ChipSnapshot, now: Long, watchedDraw: Long?, draw: (Int) -> Int,
+        app: Context, before: ChipSnapshot, now: Long, watchedDraw: DrawSlot?, draw: (Int) -> Int,
     ): LotterySnapshot {
         val change = before.lottery.advance(now, watchedDraw, draw)
         val ready = before.scratch.filter { it.complete && !it.settled }
@@ -148,7 +148,7 @@ internal object ChipAccount {
     fun buyScratch(context: Context, id: String, kind: ScratchKind, route: ScratchRoute? = null): ScratchChange {
         require(id.isNotEmpty() && id.length <= 64 && kind != ScratchKind.LEGACY)
         val app = context.applicationContext
-        val before = readAccount(app)
+        val before = readVerifiedAccount(app) ?: return ScratchChange(ScratchStatus.SAVE_FAILED)
         before.scratch.firstOrNull { it.id == id }?.let { return ScratchChange(ScratchStatus.OK, it) }
         if (active?.context === app) return ScratchChange(ScratchStatus.TABLE_ACTIVE)
         if (LoungeStore.remainingMillis(app) > 0) return ScratchChange(ScratchStatus.RESTING)
@@ -162,7 +162,7 @@ internal object ChipAccount {
     @Synchronized
     fun revealScratch(context: Context, id: String, stroke: List<Long>): ScratchChange {
         val app = context.applicationContext
-        val before = readAccount(app)
+        val before = readVerifiedAccount(app) ?: return ScratchChange(ScratchStatus.SAVE_FAILED)
         val ticket = before.scratch.firstOrNull { it.id == id } ?: return ScratchChange(ScratchStatus.SAVE_FAILED)
         val scratched = ticket.withStroke(stroke)
         val credit = scratched.complete && !scratched.settled &&

@@ -8,7 +8,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ScratchLotteryTest {
-    @Test fun allThreeTicketTypesHavePublishedOddsAndPrintOnlyTheirDrawnTier() {
+    @Test fun allTicketTypesHavePublishedOddsAndPrintOnlyTheirDrawnTier() {
         for (kind in ScratchKind.entries.filter { it != ScratchKind.LEGACY }) {
             val expected = ScratchRules.tiers(kind).associate { it.chips to it.weight }
             assertEquals(100, expected.values.sum())
