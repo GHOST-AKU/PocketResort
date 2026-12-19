@@ -40,7 +40,7 @@ internal class CasinoActivity : ResortHubActivity() {
         }
         val rest = LoungeStore.remainingMillis(this@CasinoActivity)
         val play = button(if (rest > 0) "游戏休息中" else "进入${room.title}", Glyph.ARROW,
-            prominent = true) { open(room) }
+            prominent = true) { playTable(room) }
         restLabel = null
         column().apply {
             put(header("娱乐场", "CASINO"), MATCH, if (compact) 55 else 72)
@@ -100,7 +100,7 @@ internal class CasinoActivity : ResortHubActivity() {
             }
         }
         FrameLayout(context).apply {
-            press({ open(room) }, "进入${room.title}", fill = LobbyPalette.ink)
+            press({ playTable(room) }, "进入${room.title}", fill = LobbyPalette.ink)
             setPadding(dp(1), dp(1), dp(1), dp(1))
             addView(card, FrameLayout.LayoutParams(MATCH, MATCH))
         }
@@ -144,13 +144,14 @@ internal class CasinoActivity : ResortHubActivity() {
         direction = 0
     }
 
-    private fun open(room: ResortRoom) {
-        val remaining = LoungeStore.remainingMillis(this)
-        if (remaining > 0) {
-            Toast.makeText(this, "游戏休息中 · ${countdown(remaining)}", Toast.LENGTH_SHORT).show()
-            return
-        }
-        getSharedPreferences("resort_settings", MODE_PRIVATE).edit().putString("last_table", room.name).apply()
-        startActivity(Intent(this, room.destination))
+}
+
+internal fun ResortActivity.playTable(room: ResortRoom) {
+    val remaining = LoungeStore.remainingMillis(this)
+    if (remaining > 0) {
+        Toast.makeText(this, "游戏休息中 · ${countdown(remaining)}", Toast.LENGTH_SHORT).show()
+        return
     }
+    getSharedPreferences("resort_settings", android.content.Context.MODE_PRIVATE).edit().putString("last_table", room.name).apply()
+    startActivity(Intent(this, room.destination))
 }

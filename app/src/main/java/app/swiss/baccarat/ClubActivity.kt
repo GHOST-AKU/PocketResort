@@ -14,6 +14,8 @@ import android.widget.ImageView
 import android.widget.ScrollView
 import java.util.UUID
 
+internal const val OPEN_PURCHASES = "open_purchases"
+
 internal class ClubActivity : ResortActivity() {
     private enum class Section(val title: String) {
         PRIVILEGES("我的礼遇"), ITEMS("已购收藏"), BADGES("成就徽章")
@@ -37,7 +39,8 @@ internal class ClubActivity : ResortActivity() {
     private val split get() = metrics.wide
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        section = Section.entries.getOrNull(savedInstanceState?.getInt("tab") ?: 0) ?: Section.PRIVILEGES
+        val initial = if (intent.getBooleanExtra(OPEN_PURCHASES, false)) Section.ITEMS else Section.PRIVILEGES
+        section = Section.entries.getOrNull(savedInstanceState?.getInt("tab") ?: initial.ordinal) ?: initial
         offset = savedInstanceState?.getInt("scroll") ?: 0
         super.onCreate(savedInstanceState)
     }

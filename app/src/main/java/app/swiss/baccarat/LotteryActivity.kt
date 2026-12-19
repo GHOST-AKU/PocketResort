@@ -18,6 +18,7 @@ import com.google.android.material.button.MaterialButton
 import java.util.UUID
 
 internal const val OPEN_TICKETS = "open_tickets"
+internal const val OPEN_SCRATCH = "open_scratch"
 
 internal class LotteryActivity : ResortActivity() {
     private var tab = Tab.DRAW
@@ -69,6 +70,7 @@ internal class LotteryActivity : ResortActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (intent.getBooleanExtra(OPEN_SCRATCH, false)) tab = Tab.INSTANT
         if (intent.getBooleanExtra(OPEN_TICKETS, false)) tab = Tab.WALLET
         savedInstanceState?.let { state ->
             tab = Tab.entries[state.getInt("tab").coerceIn(Tab.entries.indices)]

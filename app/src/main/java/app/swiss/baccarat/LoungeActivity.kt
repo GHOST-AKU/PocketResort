@@ -18,6 +18,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 internal const val OPEN_COLLECTION = "open_collection"
+internal const val OPEN_MIXER = "open_mixer"
 
 internal class LoungeActivity : ResortActivity() {
     override val catBusy get() = step != null
@@ -46,6 +47,7 @@ internal class LoungeActivity : ResortActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         drinks=LoungeStore.records(this)
+        if (intent.getBooleanExtra(OPEN_MIXER, false)) page = 1
         if (intent.getBooleanExtra(OPEN_COLLECTION, false)) page = 2
         savedInstanceState?.let {
             page=it.getInt("page")
