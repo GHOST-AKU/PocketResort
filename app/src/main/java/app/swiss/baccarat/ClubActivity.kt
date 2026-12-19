@@ -12,7 +12,6 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.ScrollView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.util.UUID
 
 internal class ClubActivity : ResortActivity() {
@@ -29,7 +28,7 @@ internal class ClubActivity : ResortActivity() {
         store.getString("number", null) ?: UUID.randomUUID().toString().take(8).uppercase()
             .chunked(4).joinToString("  ").also { store.edit().putString("number", it).apply() }
     }
-    private val name get() = store.getString("guest", null) ?: "海湾旅客"
+    private val name get() = guestName()
     private var section = Section.PRIVILEGES
     private lateinit var profile: ClubProfile
     private var scroll: ScrollView? = null
@@ -76,13 +75,13 @@ internal class ClubActivity : ResortActivity() {
             put(tabs(), MATCH, 49)
             when (section) {
                 Section.PRIVILEGES -> {
-                    val suite = profile.account.owned(Reward.SUITE) > 0
-                    val room = if (suite) "总统套房" else "海湾客房"
-                    val number = if (suite) "2801" else "0808"
+                    val key = GuestRoom(profile.account)
+                    val room = key.title
+                    val number = key.number
                     put(entry("客房送饮", "$room $number  ·  免费点单", R.drawable.lobby_bar, {
                         roomService(room, number)
                     }))
-                    if (profile.account.hasCat) put(entry("小满的窗台", "查看窗台手记", Reward.CAT.art, {
+                    if (profile.account.hasCat) put(entry("${preferences.catName}的窗台", "查看窗台手记", Reward.CAT.art, {
                         startActivity(Intent(context, CatRoomActivity::class.java))
                     }))
                     for (gift in profile.privileges) put(owned(gift))
@@ -93,7 +92,7 @@ internal class ClubActivity : ResortActivity() {
                 Section.ITEMS -> {
                     put(entry("我的饮品", "酒册中有 ${profile.drinkCount} 杯", R.drawable.lobby_bar, ::openDrinks))
                     put(entry("我的票夹", "彩票与即开票  ·  ${profile.tickets} 张", R.drawable.lobby_ticket, {
-                        startActivity(Intent(context, LotteryActivity::class.java).putExtra(OPEN_TICKETS, true))
+                        openTickets()
                     }))
                     gap(18)
                     put(label("兑换收藏   /   ${profile.purchases.size} 种", 11f, red))
@@ -106,7 +105,7 @@ internal class ClubActivity : ResortActivity() {
                     for (item in ClubBadge.entries.sortedByDescending { it in profile.badges }) {
                         val earned = item in profile.badges
                         put(entry(item.title, item.hint, item.art, {
-                            MaterialAlertDialogBuilder(context).setTitle(item.title)
+                            ResortDialog(context).setTitle(item.title)
                                 .setMessage("${if (earned) "已获得" else "待解锁"}\n${item.hint}")
                                 .setPositiveButton("知道了", null).show()
                         }, if (earned) "已获得" else "未解锁", earned))
@@ -264,7 +263,7 @@ internal class ClubActivity : ResortActivity() {
 
     private fun owned(item: Reward) = entry(item.title,
         "已兑换 × ${profile.account.owned(item)}", item.art, {
-            MaterialAlertDialogBuilder(this).setTitle(item.title).setMessage(item.description)
+            ResortDialog(this).setTitle(item.title).setMessage(item.description)
                 .setPositiveButton("收好", null).show()
         })
 
@@ -273,10 +272,10 @@ internal class ClubActivity : ResortActivity() {
     private fun finishes() = with(ui) {
         val current = profile.finish(store.getString("finish", null))
         val rows = column().apply { pad(18) }
-        val dialog = MaterialAlertDialogBuilder(context).setTitle("等级与卡面")
+        val dialog = ResortDialog(context).setTitle("等级与卡面")
             .setView(bodyScroll(rows))
             .setNeutralButton("会籍说明") { _, _ ->
-                MaterialAlertDialogBuilder(context).setTitle("本机会籍")
+                ResortDialog(context).setTitle("本机会籍")
                     .setMessage("每枚成就徽章只计一次。收集 1、3、5、8 枚徽章依次解锁海湾、翡翠、珍珠和皇冠会籍。可随时换回已解锁的卡面。\n\n会籍与筹码余额无关。会员号、昵称和收藏保存在本机，卸载或清除游戏数据后会丢失。")
                     .setPositiveButton("知道了", null).show()
             }
@@ -318,7 +317,7 @@ internal class ClubActivity : ResortActivity() {
             setText(this@ClubActivity.name)
             selectAll()
         }
-        MaterialAlertDialogBuilder(this).setTitle("会员昵称 · 最多 8 字")
+        ResortDialog(this).setTitle("会员昵称 · 最多 8 字")
             .setView(input).setNegativeButton("取消", null)
             .setPositiveButton("保存") { _, _ ->
                 val value = input.text.toString().trim()

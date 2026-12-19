@@ -17,7 +17,7 @@ internal enum class ClubBadge(val title: String, val hint: String, val art: Int)
     MIX("独家配方", "亲手完成一次自助调酒", R.drawable.lobby_bar),
     TICKET("留作纪念", "收集第一张彩票票根", R.drawable.lobby_ticket),
     SOUVENIR("伴手礼", "兑换任意一款纪念品", R.drawable.lobby_gift),
-    CAT("窗台常客", "领养小满", R.drawable.reward_cat),
+    CAT("窗台常客", "领养一只度假村猫咪", R.drawable.reward_cat),
     RESORT("特别款待", "兑换任意一项度假村礼遇", R.drawable.reward_dinner),
     SUITE("顶层夜景", "兑换总统套房", R.drawable.reward_crown)
 }

@@ -124,7 +124,7 @@ internal class BayMapActivity : ResortActivity() {
             Venue.CASINO -> "选桌游玩 · ${ResortRoom.entries.count { it.table }} 款游戏"
             Venue.CLUB -> "兑换礼遇 · 查看收藏"
             Venue.BAR -> "酒单 · 调酒 · 我的饮品"
-            Venue.TICKET -> "三位直选 · 即开刮票"
+            Venue.TICKET -> "5 种定期彩 · 6 种即开票"
             else -> "施工区域暂不开放"
         }
         val badge = when (place) {

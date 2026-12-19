@@ -15,7 +15,8 @@ internal class CasinoActivity : ResortHubActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        selected = savedInstanceState?.getInt("room")?.coerceIn(tables.indices) ?: 0
+        selected = savedInstanceState?.getInt("room")?.coerceIn(tables.indices)
+            ?: tables.indexOf(lastTable()).coerceAtLeast(0)
         refresh()
     }
 
@@ -149,6 +150,7 @@ internal class CasinoActivity : ResortHubActivity() {
             Toast.makeText(this, "游戏休息中 · ${countdown(remaining)}", Toast.LENGTH_SHORT).show()
             return
         }
+        getSharedPreferences("resort_settings", MODE_PRIVATE).edit().putString("last_table", room.name).apply()
         startActivity(Intent(this, room.destination))
     }
 }

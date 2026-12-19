@@ -5,8 +5,8 @@ import android.view.Gravity
 import android.view.View
 
 internal enum class ResortPage(val title: String, val code: String) {
-    HOME("大堂", "LOBBY"), MAP("地图", "MAP"), LIFT("电梯", "LIFT"),
-    INDEX("导览", "GUIDE"), ROOM("客房", "ROOM")
+    HOME("大堂", "LOBBY"), MAP("地图", "MAP"), FLOORS("楼层", "FLOORS"),
+    ROOM("客房", "ROOM"), MEMBER("会员", "CLUB")
 }
 
 internal enum class Venue(
@@ -19,7 +19,10 @@ internal enum class Venue(
     MALL("购物中心", "SHOPPING MALL", "03"),
     SHOW("综艺馆", "SHOW HALL", "06"),
     RACE("赛马会", "RACE CLUB", "05"),
-    FOOD("美食中心", "FOOD HALL", "04")
+    FOOD("美食中心", "FOOD HALL", "04");
+
+    val floorNumber get() = floor.toIntOrNull() ?: -1
+    val floorLabel get() = if (floor == "B1") floor else "${floor}F"
 }
 
 private val amber = 0xffffc354.toInt()
@@ -71,7 +74,7 @@ internal fun UiKit.floorPanel(suite: Boolean, room: () -> Unit) = column().apply
         flex(text(if (suite) "总统套房" else "海湾客房", 16f, LobbyPalette.ink, true))
         put(label(if (suite) "2801  ›" else "0808  ›", 14f, LobbyPalette.ink), WRAP)
     }, MATCH, 52)
-    for (venue in Venue.entries.sortedByDescending { it.floor.toIntOrNull() ?: -1 }) {
+    for (venue in Venue.entries.sortedByDescending { it.floorNumber }) {
         val open = venue.target != null
         gap(5)
         put(row().apply {
@@ -99,14 +102,13 @@ internal fun UiKit.venueIndex(venues: List<Venue>) = column().apply {
         put(row().apply {
             bind(this, venue, if (open) LobbyPalette.card else LobbyPalette.panel)
             pad(10)
-            put(label(index(venue.ordinal + 1), 22f, if (open) LobbyPalette.red else LobbyPalette.muted), 49)
+            put(label(venue.floorLabel, 16f, if (open) LobbyPalette.red else LobbyPalette.muted), 49)
             flex(column().apply {
                 gravity = Gravity.CENTER_VERTICAL
                 put(text(venue.title, 17f, bold = true))
                 put(label(venue.english, 10f))
             })
             if (open) {
-                put(label(venue.floor + " F", 12f, LobbyPalette.ink), WRAP)
                 put(icon(Glyph.NEXT, size = 18), 25, MATCH)
             } else {
                 put(text("施工中", 12f, LobbyPalette.ink, true).apply {
