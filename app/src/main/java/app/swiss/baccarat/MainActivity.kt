@@ -59,11 +59,12 @@ internal class MainActivity : ResortHubActivity() {
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         page = ResortPage.entries.firstOrNull { it.name == settings.getString("resort_page", null) }
-            ?: ResortPage.HOME
+            ?.takeUnless { it == ResortPage.MAP } ?: ResortPage.HOME
         super.onCreate(savedInstanceState)
     }
 
     private fun selectPage(next: ResortPage) {
+        if (next == ResortPage.MAP) return visit(BayMapActivity::class.java)
         if (page == next) return
         page = next
         settings.edit().putString("resort_page", next.name).apply()
@@ -122,8 +123,7 @@ internal class MainActivity : ResortHubActivity() {
                 val key = roomKey(account, bayWidth)
                 val note = conciergeNote(account)
                 val guide = when (page) {
-                    ResortPage.HOME -> directory(account)
-                    ResortPage.MAP -> islandMap(bayWidth)
+                    ResortPage.HOME, ResortPage.MAP -> directory(account)
                     ResortPage.LIFT -> floorPanel(account.owned(Reward.SUITE) > 0) { selectPage(ResortPage.ROOM) }
                     ResortPage.INDEX -> column().apply {
                         put(label("POCKET RESORT  /  DIRECTORY", 11f, LobbyPalette.red))
@@ -223,8 +223,10 @@ internal class MainActivity : ResortHubActivity() {
         column().apply {
             put(row().apply {
                 flex(text("大堂指南", 19f, bold = true))
-                put(label("LOBBY   /   01F", 11f, LobbyPalette.red), WRAP)
-            }, MATCH, 29)
+                put(text("海湾地图   ↗", 13f, LobbyPalette.ink, true, gravity = Gravity.CENTER).apply {
+                    press({ selectPage(ResortPage.MAP) }, "打开海湾地图", SIGNAL)
+                }, 105, MATCH)
+            }, MATCH, 42)
             gap(10)
             put(row().apply {
                 press({ visit(CasinoActivity::class.java) }, "娱乐场，$count 款游戏", LobbyPalette.red, light = true)

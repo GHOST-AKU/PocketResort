@@ -1,6 +1,7 @@
 package app.swiss.baccarat
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ResortGuideTest {
@@ -9,12 +10,12 @@ class ResortGuideTest {
             Venue.entries.filter { it.target == null }.map { it.title }.toSet())
     }
 
-    @Test fun mapRowsMatchIslandArtwork() {
-        assertEquals(listOf(
-            listOf(Venue.CASINO, Venue.BAR),
-            listOf(Venue.TICKET, Venue.CLUB),
-            listOf(Venue.MALL, Venue.SHOW),
-            listOf(Venue.RACE, Venue.FOOD)
-        ), Venue.entries.chunked(2))
+    @Test fun distinctAnchorsAndLabelsInsideAtlas() {
+        val anchors = Venue.entries.map { it.berth }
+        assertEquals(anchors.size, anchors.map { it.x to it.y }.distinct().size)
+        for (b in anchors) {
+            assertTrue(b.x in 0f..1f && b.y in 0f..1f)
+            assertTrue(b.x + b.dx in 0f..1f && b.y + b.dy in 0f..1f)
+        }
     }
 }

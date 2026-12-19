@@ -54,42 +54,6 @@ private fun UiKit.bind(view: View, venue: Venue, fill: Int, light: Boolean = fal
     }
 }
 
-internal fun UiKit.islandMap(widthDp: Int) = column().apply {
-    put(row().apply {
-        flex(text("海湾群岛", 21f, bold = true))
-        put(label("RESORT MAP  /  08", 11f, LobbyPalette.red), WRAP)
-    }, MATCH, 34)
-    gap(9)
-    // Constrain the drawable's intrinsic minimum height on narrow mdpi screens.
-    val rowHeight = widthDp * 118 / 360
-    put(mapGrid(widthDp, rowHeight), MATCH, rowHeight * 4)
-    gap(12)
-    put(text("轻触岛屿前往场馆。南侧四座岛屿正在施工。", 13f, LobbyPalette.muted, lines = 2))
-}
-
-private fun UiKit.mapGrid(widthDp: Int, rowHeight: Int) = column().apply {
-    background = context.getDrawable(R.drawable.lobby_map)?.mutate()?.apply { isFilterBitmap = false }
-    // Four equal rows match the bridges in the 360 × 472 island artwork.
-    for (pair in Venue.entries.chunked(2)) {
-        put(row().apply {
-            for (venue in pair) {
-                val open = venue.target != null
-                flex(column().apply {
-                    gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-                    bind(this, venue, Color.TRANSPARENT)
-                    put(text(if (open) "${venue.title}  ›" else "${venue.title} · 施工中",
-                        if (open) 14f else 12f, if (open) Color.WHITE else amber, bold = true,
-                        gravity = Gravity.CENTER).apply {
-                        setBackgroundColor(if (open) LobbyPalette.ink else graphite)
-                        pad(8)
-                    }, WRAP, 24)
-                    gap((widthDp / 48).coerceAtLeast(4))
-                })
-            }
-        }, MATCH, rowHeight)
-    }
-}
-
 internal fun UiKit.floorPanel(suite: Boolean, room: () -> Unit) = column().apply {
     setBackgroundColor(LobbyPalette.ink)
     pad(12, 12)

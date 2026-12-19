@@ -14,6 +14,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".BayMapActivity" android:exported="false" />
         <activity android:name=".CasinoActivity" android:exported="false" />
         <activity android:name=".table.BaccaratActivity" android:theme="@style/BaccaratTheme" android:exported="false" />
         <activity android:name=".BlackjackActivity" android:theme="@style/BaccaratTheme" android:exported="false" />
