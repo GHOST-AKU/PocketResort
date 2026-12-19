@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
@@ -200,9 +201,22 @@ internal class MainActivity : ResortHubActivity() {
         val room = if (suite) "总统套房" else "海湾客房"
         val number = if (suite) "2801" else "0808"
         column().apply {
-            press({ roomService(room, number) }, "$room $number，客房送饮", fill = LobbyPalette.ink, light = true)
-            put(BayView(context), MATCH, widthDp * 184 / 360)
+            if (page == ResortPage.HOME) {
+                put(FrameLayout(context).apply {
+                    press({ selectPage(ResortPage.MAP) }, "打开度假村地图")
+                    addView(BayView(context, town = true), FrameLayout.LayoutParams(MATCH, MATCH))
+                    addView(text("探索地图   ↗", 13f, SLATE, true, gravity = Gravity.CENTER).apply {
+                        setBackgroundColor(SIGNAL)
+                    }, FrameLayout.LayoutParams(dp(98), dp(34), Gravity.BOTTOM or Gravity.END))
+                }, MATCH, widthDp * 62 / 100)
+            } else {
+                put(BayView(context), MATCH, widthDp * 184 / 360)
+                press({ roomService(room, number) }, "$room $number，客房送饮", fill = SLATE, light = true)
+            }
             put(row().apply {
+                if (page == ResortPage.HOME) {
+                    press({ roomService(room, number) }, "$room $number，客房送饮", fill = SLATE, light = true)
+                }
                 pad(14)
                 put(column().apply {
                     gravity = Gravity.CENTER_VERTICAL
@@ -223,10 +237,8 @@ internal class MainActivity : ResortHubActivity() {
         column().apply {
             put(row().apply {
                 flex(text("大堂指南", 19f, bold = true))
-                put(text("海湾地图   ↗", 13f, LobbyPalette.ink, true, gravity = Gravity.CENTER).apply {
-                    press({ selectPage(ResortPage.MAP) }, "打开海湾地图", SIGNAL)
-                }, 105, MATCH)
-            }, MATCH, 42)
+                put(label("LOBBY  /  01F", 11f, LobbyPalette.red), WRAP)
+            }, MATCH, 29)
             gap(10)
             put(row().apply {
                 press({ visit(CasinoActivity::class.java) }, "娱乐场，$count 款游戏", LobbyPalette.red, light = true)
@@ -318,11 +330,22 @@ internal class MainActivity : ResortHubActivity() {
     }
 }
 
-internal class BayView(context: android.content.Context) : ImageView(context) {
+internal class BayView(context: android.content.Context, private val town: Boolean = false) : ImageView(context) {
     init {
-        setImageResource(R.drawable.lobby_bay)
-        drawable.isFilterBitmap = false
-        scaleType = ScaleType.FIT_XY
+        setImageResource(if (town) R.drawable.resort_town else R.drawable.lobby_bay)
+        drawable.isFilterBitmap = town
+        scaleType = if (town) ScaleType.MATRIX else ScaleType.FIT_XY
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (town) {
+            val scale = w / TOWN_WIDTH
+            imageMatrix = android.graphics.Matrix().apply {
+                setScale(scale, scale)
+                postTranslate(0f, -125f * scale)
+            }
+        }
     }
 }

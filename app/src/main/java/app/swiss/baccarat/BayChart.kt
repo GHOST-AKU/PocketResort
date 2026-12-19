@@ -10,22 +10,9 @@ import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import kotlin.math.*
 
-internal const val SIGNAL = 0xffffcf3b.toInt()
-internal const val SLATE = 0xff11191f.toInt()
-internal const val MIST = 0xffa9bcc3.toInt()
-
-// Coordinates on the square 2D atlas. Label offsets point out to sea.
-internal data class Berth(val x: Float, val y: Float, val dx: Float, val dy: Float)
-internal val Venue.berth: Berth get() = when (this) {
-    Venue.CASINO -> Berth(.289f, .342f, -.105f, -.115f)
-    Venue.BAR -> Berth(.61f, .204f, .096f, -.106f)
-    Venue.TICKET -> Berth(.711f, .529f, .132f, .096f)
-    Venue.CLUB -> Berth(.399f, .187f, -.087f, -.137f)
-    Venue.MALL -> Berth(.18f, .578f, -.041f, .122f)
-    Venue.SHOW -> Berth(.82f, .334f, .062f, -.1f)
-    Venue.RACE -> Berth(.601f, .758f, .06f, .155f)
-    Venue.FOOD -> Berth(.39f, .664f, -.046f, .152f)
-}
+internal const val SIGNAL = 0xffffd357.toInt()
+internal const val SLATE = 0xff202137.toInt()
+internal const val PAPER = 0xfffff9e8.toInt()
 
 internal class BayChart(
     context: Context,
@@ -34,29 +21,21 @@ internal class BayChart(
     private val selected: (Venue) -> Unit
 ) : FrameLayout(context) {
     private val d = resources.displayMetrics.density
-    private val art = resources.getDrawable(R.drawable.bay_atlas, context.theme).mutate()
+    private val art = resources.getDrawable(R.drawable.resort_town, context.theme).mutate()
     private val pen = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val coast = Path()
     private val route = Path()
-    private val trace = Path()
     private val measure = PathMeasure()
-    private val lettering = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = Typeface.MONOSPACE
-        textSize = 9f*d
-        color = 0x9ccee6eb.toInt()
-        textAlign = Paint.Align.CENTER
-        letterSpacing = .18f
-    }
     private var progress = 1f
     private var animation: ValueAnimator? = null
     private var zoom = if (motion) 1.32f else 1f
     private var cx = .5f
-    private var cy = .48f
-    private val viewportHeight get() = if (width < height * 1.55f) height - 55*d else height.toFloat()
-    private val unit get() = min(width * 1.025f, viewportHeight * .985f).coerceAtLeast(0f)
-    private val span get() = unit * zoom
-    private fun x(u: Float) = width / 2f + span * (u - cx)
-    private fun y(v: Float) = viewportHeight / 2f + span * (v - cy)
+    private var cy = .42f
+    private val base get() = max(width / TOWN_WIDTH, height / TOWN_HEIGHT)
+    private val span get() = TOWN_WIDTH * base * zoom
+    private val rise get() = TOWN_HEIGHT * base * zoom
+    private fun x(u: Int) = width / 2f + span * (u / TOWN_WIDTH - cx)
+    private fun y(v: Int) = height / 2f + rise * (v / TOWN_HEIGHT - cy)
+    private var showLabels = true
     private var current = initial
     private var openOnly = false
     private val pins = Venue.entries.associateWith { Pin(it) }
@@ -71,7 +50,7 @@ internal class BayChart(
             zoom = (zoom * detector.scaleFactor).coerceIn(1f, 3f)
             if (span <= 0) return false
             val step = (zoom / before - 1) / span
-            setCenter(cx + (detector.focusX - width/2) * step, cy + (detector.focusY - viewportHeight/2) * step)
+            setCenter(cx + (detector.focusX - width/2) * step, cy + (detector.focusY - height/2) * step * TOWN_WIDTH / TOWN_HEIGHT)
             return true
         }
     })
@@ -82,22 +61,23 @@ internal class BayChart(
         (art as? android.graphics.drawable.BitmapDrawable)?.setMipMap(true)
         for (pin in pins.values) addView(pin, LayoutParams(WRAP, WRAP))
         pins.getValue(initial).isSelected = true
-        // Bathymetric lines in chart coordinates, independent of screen density.
-        for (j in 0..21) {
-            for (i in 0..180) {
-                val a = 2 * PI * i / 180
-                val r = .41 + j*.024 + .044*cos(4*a+1.5) + .015*sin(9*a+.16*j) + .009*sin(17*a-.1*j)
-                val u = (.5 + r*cos(a)).toFloat()
-                val v = (.49 + r*sin(a)).toFloat()
-                if (i == 0) coast.moveTo(u,v) else coast.lineTo(u,v)
-            }
-            coast.close()
+    }
+
+    fun labels(visible: Boolean) {
+        showLabels = visible
+        updateLabels()
+        invalidate()
+    }
+
+    private fun updateLabels() {
+        pins.forEach { (venue, pin) ->
+            pin.visibility = if (!showLabels || openOnly && venue.target == null) INVISIBLE else VISIBLE
         }
     }
 
     fun filter(hideWorks: Boolean) {
         openOnly = hideWorks
-        pins.forEach { (venue, pin) -> pin.visibility = if (hideWorks && venue.target == null) GONE else VISIBLE }
+        updateLabels()
         if (hideWorks && current.target == null) choose(Venue.CASINO)
         reset()
     }
@@ -111,19 +91,19 @@ internal class BayChart(
         current = venue
         pins.forEach { (v, pin) -> pin.isSelected = venue == v }
         selected(venue)
-        val b = venue.berth
-        val scale = if (venue.target == null) 1.45f else 1.63f
-        moveTo(b.x, b.y, scale)
+        val b = sites.getValue(venue).center
+        val scale = if (venue.target == null) 1.70f else 1.85f
+        moveTo(b.x/TOWN_WIDTH, b.y/TOWN_HEIGHT, scale)
     }
 
     fun changeZoom(factor: Float) {
-        val b = current.berth
+        val b = sites.getValue(current).center
         val next = (zoom * factor).coerceIn(1f, 3f)
-        if (next <= 1f) reset() else if (zoom <= 1f) moveTo(b.x, b.y, next)
+        if (next <= 1f) reset() else if (zoom <= 1f) moveTo(b.x/TOWN_WIDTH, b.y/TOWN_HEIGHT, next)
         else moveTo(cx, cy, next)
     }
 
-    fun reset() = moveTo(.5f, .48f, 1f)
+    fun reset() = moveTo(.5f, .42f, 1f)
 
     private fun moveTo(u: Float, v: Float, scale: Float) {
         animation?.cancel()
@@ -148,9 +128,11 @@ internal class BayChart(
     }
 
     private fun setCenter(u: Float, v: Float) {
-        val range = .5f*(1f-1f/zoom)
-        cx = u.coerceIn(.5f-range,.5f+range)
-        cy = v.coerceIn(.48f-range,.48f+range)
+        if (width == 0 || height == 0) return
+        val halfX = min(.5f, width / (2f * span))
+        val halfY = min(.5f, height / (2f * rise))
+        cx = u.coerceIn(halfX, 1f - halfX)
+        cy = v.coerceIn(halfY, 1f - halfY)
         position()
         invalidate()
     }
@@ -183,180 +165,132 @@ internal class BayChart(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (span == 0f) return false
         if (event.actionMasked == MotionEvent.ACTION_MOVE && dragging && !multi) {
-            setCenter(cx-(event.x-downX)/span, cy-(event.y-downY)/span)
+            setCenter(cx-(event.x-downX)/span, cy-(event.y-downY)/rise)
             downX = event.x
             downY = event.y
         }
         if (event.actionMasked == MotionEvent.ACTION_UP && !dragging && !multi) {
-            val nearest = pins.values.filter { it.visibility == VISIBLE }.minByOrNull { it.distance(event) }
-            if (nearest != null && nearest.distance(event) < max(24*d, .095f*span)) nearest.performClick()
-            else if (zoom > 1f) reset()
+            val u = (cx + (event.x - width/2f)/span) * TOWN_WIDTH
+            val v = (cy + (event.y - height/2f)/rise) * TOWN_HEIGHT
+            val nearest = sites.entries.filter { !openOnly || it.key.target != null }
+                .minByOrNull { it.value.distance(u, v) }
+            if (nearest != null && nearest.value.distance(u,v) <= 1f) {
+                choose(nearest.key)
+            } else if (zoom > 1f) reset()
         }
         return true
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed,l,t,r,b)
-        position()
+        setCenter(cx, cy)
     }
 
     private fun position() {
         for (pin in pins.values) {
-            val b = pin.berth
-            val offset = min(span, 470*d)
-            val left = x(b.x) + b.dx*offset - pin.width/2
-            pin.translationX = if (zoom == 1f) left.coerceIn(3*d, max(3*d, width-pin.width-3*d)) else left
-            pin.translationY = y(b.y) + b.dy*offset - pin.height/2
-            val outside = pin.translationX < 0 || pin.translationX + pin.width > width ||
-                pin.translationY + pin.height*.22f < 0 || pin.translationY + pin.height*.78f > height
-            pin.alpha = if (outside) 0f else 1f
-            pin.isClickable = !outside
+            val b = pin.site.sign
+            val px = x(b.x)
+            val py = if (zoom == 1f && height < width && pin.site.center.y in 200..300) {
+                max(58*d, y(b.y))
+            } else y(b.y)
+            // Keep the whole badge visible at the edge of the street, including at 320dp.
+            val visible = px in 0f..width.toFloat() && (zoom == 1f || py in 0f..height.toFloat())
+            pin.translationX = (px - pin.width/2).coerceIn(3*d, max(3*d, width-pin.width-3*d))
+            pin.translationY = (py - pin.height/2).coerceIn(-4*d, max(-4*d, height - pin.height + 4*d))
+            pin.alpha = if (visible) 1f else 0f
+            pin.isClickable = visible
             pin.invalidate()
         }
     }
 
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        pen.shader = null
-        ocean = RadialGradient(w*.5f,h*.43f,max(w,h)*.69f,0xff306270.toInt(),0xff101d28.toInt(),Shader.TileMode.CLAMP)
-    }
-
-    private var ocean: Shader? = null
     override fun onDraw(canvas: Canvas) {
         if (span <= 0) return
-        pen.style = Paint.Style.FILL
-        pen.shader = ocean
-        canvas.drawRect(0f,0f,width.toFloat(),height.toFloat(),pen)
-        pen.shader = null
-        canvas.save()
-        canvas.translate(x(0f), y(0f))
-        canvas.scale(span,span)
-        pen.style = Paint.Style.STROKE
-        pen.strokeWidth = .55f*d/span
-        pen.color = 0x3087bfcd
-        canvas.drawPath(coast,pen)
-        canvas.restore()
-        val step = span / 8
-        pen.color = 0x267ac7da
-        pen.strokeWidth = max(.5f*d,1f)
-        var u = x(.5f) % step
-        while (u < width) {
-            canvas.drawLine(u,0f,u,height.toFloat(),pen)
-            u += step
-        }
-        var v = y(.5f) % step
-        while (v < height) {
-            canvas.drawLine(0f,v,width.toFloat(),v,pen)
-            v += step
-        }
-        drawSurveyMarks(canvas)
-        art.setBounds(x(0f).roundToInt(),y(0f).roundToInt(),x(1f).roundToInt(),y(1f).roundToInt())
+        art.setBounds(x(0).roundToInt(), y(0).roundToInt(),
+            x(TOWN_WIDTH.toInt()).roundToInt(), y(TOWN_HEIGHT.toInt()).roundToInt())
         art.draw(canvas)
-        if (current.target != null) drawRoute(canvas)
-        for ((venue,pin) in pins) {
-            if (pin.visibility != VISIBLE || pin.alpha == 0f) continue
-            val b = pin.berth
-            val px = x(b.x)
-            val py = y(b.y)
-            val tint = if (venue == current) SIGNAL else if (venue.target == null) 0xffd7bc82.toInt() else Color.WHITE
-            pen.style = Paint.Style.FILL
-            pen.strokeWidth = 3f*d
-            pen.color = SLATE
-            canvas.drawLine(px,py,pin.x+pin.width/2,pin.y+pin.height/2,pen)
-            canvas.drawCircle(px,py,5*d,pen)
-            pen.strokeWidth = 1.2f*d
-            pen.color = tint
-            canvas.drawLine(px,py,pin.x+pin.width/2,pin.y+pin.height/2,pen)
-            canvas.drawCircle(px,py,3*d,pen)
-            if (venue == current) {
-                pen.style = Paint.Style.STROKE
-                canvas.drawCircle(px,py,9*d,pen)
-                canvas.drawCircle(px,py,13*d,pen)
-            }
-        }
+        if (showLabels && current.target != null) drawRoute(canvas)
     }
 
-    private fun drawSurveyMarks(canvas: Canvas) {
-        pen.color = 0x769cc1cb
-        pen.strokeWidth = max(.65f*d,1f)
-        for (side in 0..1) {
-            val edge = if (side == 0) 0f else width.toFloat()
-            val sign = if (side == 0) 1 else -1
-            for (i in -40..40) {
-                val tick = y(.5f + i/40f)
-                if (tick < 65*d || tick > height-60*d) continue
-                val len = if (i%5 == 0) 8 else 3
-                canvas.drawLine(edge,tick,edge+sign*len*d,tick,pen)
-            }
-        }
-        if (viewportHeight - span > 64*d) {
-            canvas.drawText("NORTH   /   COVE", x(.5f), y(-.04f), lettering)
-            canvas.drawText("SOUTH   /   BAY", x(.5f), y(1.01f), lettering)
-        }
-    }
-
+    private val point = FloatArray(2)
     private fun drawRoute(canvas: Canvas) {
-        val b = current.berth
+        val walk = sites.getValue(current).walk
         route.rewind()
-        route.moveTo(x(.5f),y(.546f))
-        when (current) {
-            Venue.CASINO -> route.lineTo(x(.417f),y(.398f))
-            Venue.TICKET -> route.lineTo(x(.602f),y(.54f))
-            Venue.CLUB, Venue.BAR -> {
-                route.lineTo(x(.437f),y(.437f))
-                route.lineTo(x(.505f),y(.399f))
-                route.lineTo(x(.572f),y(.324f))
-                if (current == Venue.CLUB) route.lineTo(x(.517f),y(.257f))
-            }
-            else -> return
+        walk.forEachIndexed { i, p ->
+            if (i == 0) route.moveTo(x(p.x), y(p.y)) else route.lineTo(x(p.x), y(p.y))
         }
-        route.lineTo(x(b.x),y(b.y))
-        measure.setPath(route,false)
-        trace.rewind()
-        measure.getSegment(0f,measure.length*progress,trace,true)
-        pen.style = Paint.Style.STROKE
-        pen.strokeJoin = Paint.Join.ROUND
-        pen.strokeWidth = d*5
-        pen.color = SLATE
-        canvas.drawPath(trace,pen)
-        pen.color = SIGNAL
-        pen.strokeWidth = d*2.6f
-        canvas.drawPath(trace,pen)
+        measure.setPath(route, false)
+        val end = measure.length * progress
         pen.style = Paint.Style.FILL
-        canvas.drawCircle(x(.5f),y(.546f),6*d,pen)
+        var distance = 0f
+        while (distance < end) {
+            measure.getPosTan(distance, point, null)
+            pen.color = SLATE
+            canvas.drawCircle(point[0], point[1], 3.2f*d, pen)
+            pen.color = SIGNAL
+            canvas.drawCircle(point[0], point[1], 2.1f*d, pen)
+            distance += 9*d
+        }
+        measure.getPosTan(end, point, null)
         pen.color = SLATE
-        canvas.drawCircle(x(.5f),y(.546f),3*d,pen)
+        canvas.drawCircle(point[0], point[1], 6*d, pen)
+        pen.color = PAPER
+        canvas.drawCircle(point[0], point[1], 4.5f*d, pen)
+        pen.color = 0xffdf332b.toInt()
+        canvas.drawCircle(point[0], point[1], 3*d, pen)
     }
 
-    private inner class Pin(val venue: Venue) : View(this@BayChart.context) {
-        val berth = venue.berth
+    private inner class Pin(venue: Venue) : View(this@BayChart.context) {
+        val site = sites.getValue(venue)
+        private val below = site.sign.y > site.center.y
         private val built = venue.target != null
         private val title = venue.title
-        private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        private val type = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = Typeface.DEFAULT_BOLD
             textAlign = Paint.Align.CENTER
             textSize = d * if (built) 13f else 11f
         }
-        private val badge = textPaint.measureText(title) + d * if (built) 17f else 20f
+        private val badge = type.measureText(title) + d * if (built) 22f else 23f
         init {
             contentDescription = title + if (built) "，查看路线" else "，施工中"
             isFocusable = true
             setOnClickListener { choose(venue) }
         }
-        fun distance(e: MotionEvent) = hypot(e.x-this@BayChart.x(berth.x),e.y-this@BayChart.y(berth.y))
-        override fun onMeasure(ws: Int, hs: Int) = setMeasuredDimension(badge.toInt(),(46*d).toInt())
+        override fun onMeasure(ws: Int, hs: Int) = setMeasuredDimension(badge.toInt(), (44*d).toInt())
+
         override fun onDraw(canvas: Canvas) {
-            val mid = height*.5f
-            val h = if (built) 13*d else 10*d
-            pen.style = Paint.Style.FILL
-            pen.color = if (isSelected || isFocused || isPressed) SIGNAL else if (built) SLATE else 0xee232b30.toInt()
-            canvas.drawRect(0f,mid-h,width.toFloat(),mid+h,pen)
-            textPaint.color = if (pen.color == SIGNAL) SLATE else if (built) Color.WHITE else 0xffded4bf.toInt()
-            if (!built) {
-                pen.strokeWidth = 2*d
-                pen.color = if (isSelected) SLATE else SIGNAL
-                for (j in 0..1) canvas.drawLine((4+j*4)*d,mid+4*d,(7+j*4)*d,mid-4*d,pen)
+            val active = isSelected || isFocused || isPressed
+            val h = if (built || active) 25f else 21f
+            val w = width/d
+            val mid = if (below) 24f else 20f
+            val top = mid-h/2
+            val fill = if (active) SIGNAL else if (built) PAPER else SLATE
+            canvas.save()
+            canvas.scale(d,d)
+            canvas.translate(0f,top)
+            if (below) {
+                canvas.translate(0f,h)
+                canvas.scale(1f,-1f)
             }
-            canvas.drawText(title,width*.5f + (if (built) 0f else 5*d),mid-(textPaint.ascent()+textPaint.descent())/2,textPaint)
+            pen.style = Paint.Style.FILL
+            pen.color = SLATE
+            canvas.drawRect(0f,3f,w,h-1,pen)
+            canvas.drawRect(3f,0f,w-3,h+2,pen)
+            canvas.drawRect(w/2-6,h,w/2+6,h+4,pen)
+            canvas.drawRect(w/2-3,h+4,w/2+3,h+7,pen)
+            pen.color = fill
+            canvas.drawRect(2f,4f,w-2,h-4,pen)
+            canvas.drawRect(4f,2f,w-4,h-2,pen)
+            canvas.drawRect(w/2-4,h-2,w/2+4,h+1,pen)
+            canvas.drawRect(w/2-2,h+1,w/2+2,h+3,pen)
+            if (!built) {
+                pen.color = if (active) SLATE else SIGNAL
+                pen.strokeWidth = 2f
+                for (j in 0..1) canvas.drawLine(5f+j*4,h/2+3,8f+j*4,h/2-3,pen)
+            }
+            canvas.restore()
+            type.color = if (active || built) SLATE else PAPER
+            canvas.drawText(title, width*.5f + (if (built) 0f else 5*d),
+                mid*d - (type.ascent()+type.descent())/2, type)
         }
     }
 }

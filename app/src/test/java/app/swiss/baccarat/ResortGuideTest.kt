@@ -10,12 +10,23 @@ class ResortGuideTest {
             Venue.entries.filter { it.target == null }.map { it.title }.toSet())
     }
 
-    @Test fun distinctAnchorsAndLabelsInsideAtlas() {
-        val anchors = Venue.entries.map { it.berth }
-        assertEquals(anchors.size, anchors.map { it.x to it.y }.distinct().size)
-        for (b in anchors) {
-            assertTrue(b.x in 0f..1f && b.y in 0f..1f)
-            assertTrue(b.x + b.dx in 0f..1f && b.y + b.dy in 0f..1f)
+    @Test fun everyBuildingHasADistinctHitAreaAndSign() {
+        assertEquals(Venue.entries.toSet(), sites.keys)
+        for (site in sites.values) {
+            val center = site.center
+            assertEquals(site, sites.values.single { it.distance(center.x.toFloat(), center.y.toFloat()) <= 1 })
+            assertTrue(site.sign.x.toFloat() in 0f..TOWN_WIDTH)
+            assertTrue(site.sign.y.toFloat() in 0f..TOWN_HEIGHT)
+        }
+    }
+
+    @Test fun onlyOpenVenuesHaveAWalkFromTheHotel() {
+        for ((venue, site) in sites) {
+            assertEquals(venue.target != null, site.walk.isNotEmpty())
+            if (venue.target != null) {
+                assertEquals(TownPoint(561, 614), site.walk.first())
+                assertTrue(site.walk.last().y > site.center.y)
+            }
         }
     }
 }

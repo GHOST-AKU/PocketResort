@@ -1,104 +1,118 @@
 package app.swiss.baccarat
 
 import android.content.Intent
-import android.graphics.*
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.ImageView
 
 internal class BayMapActivity : ResortActivity() {
     private var venue = Venue.CASINO
     private var hideWorks = false
+    private var labels = true
     private lateinit var chart: BayChart
     private lateinit var panel: FrameLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         venue = Venue.entries.firstOrNull { it.name == savedInstanceState?.getString("venue") } ?: Venue.CASINO
         hideWorks = savedInstanceState?.getBoolean("open") ?: false
+        labels = savedInstanceState?.getBoolean("labels", true) ?: true
         super.onCreate(savedInstanceState)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("venue", venue.name)
         outState.putBoolean("open", hideWorks)
+        outState.putBoolean("labels", labels)
         super.onSaveInstanceState(outState)
     }
 
-    private val sidePanel get() = metrics.width >= 540 && metrics.width > metrics.height * 1.15
-    private val dense get() = metrics.height < 630 && !sidePanel
+    private val wide get() = metrics.width >= 540 && metrics.width > metrics.height * 1.15
+    private val compact get() = metrics.height < 670 && !wide
+    private val headingHeight get() = if (compact) 48 else 60
 
     override fun createScreen() = with(ui) {
         panel = FrameLayout(context)
         chart = BayChart(context, venue, preferences.motion, ::show)
         chart.filter(hideWorks)
+        chart.labels(labels)
         show(venue)
-        column().apply {
-            setBackgroundColor(SLATE)
-            put(row().apply {
-                put(arrow(false, "返回", ::finish), 48, MATCH)
-                flex(column().apply {
-                    gravity = Gravity.CENTER_VERTICAL
-                    put(text("海湾地图", 19f, Color.WHITE, true))
-                    put(label("POCKET RESORT  /  MAP", 9f, MIST))
-                })
-                put(text(filterTitle(), 12f, SIGNAL, true, gravity = Gravity.CENTER).apply {
-                    press({
-                        hideWorks = !hideWorks
-                        text = filterTitle()
-                        chart.filter(hideWorks)
-                    }, fill = 0xff253137.toInt(), light = true)
-                }, 100, 40)
-                gap(12)
-            }, MATCH, if (dense || metrics.compact) 52 else 65)
-            put(View(context).apply { setBackgroundColor(0xff475861.toInt()) }, MATCH, 1)
-            val sea = FrameLayout(context).apply {
-                addView(chart, FrameLayout.LayoutParams(MATCH, MATCH))
-                addView(compass(), FrameLayout.LayoutParams(dp(50),dp(65),Gravity.TOP or Gravity.START))
-                addView(row().apply {
-                    put(control("−", "缩小") { chart.changeZoom(.7f) }, 44, 44)
-                    gap(1)
-                    put(control("+", "放大") { chart.changeZoom(1.45f) }, 44, 44)
-                    gap(5)
-                    put(control("全图", "重置视角") { chart.reset() }, 52, 44)
-                }, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.END).apply {
-                    bottomMargin = dp(10)
-                    rightMargin = dp(10)
-                })
-                addView(column().apply {
-                    put(label("BAY  /  01", 10f, Color.WHITE), WRAP)
-                    gap(2)
-                    put(text("黄线 · 大堂出发", 11f, SIGNAL, true), WRAP)
-                }.apply { setBackgroundColor(0xc011191f.toInt()); pad(8, 5) },
-                    FrameLayout.LayoutParams(WRAP, WRAP, Gravity.START or Gravity.BOTTOM).apply {
-                        bottomMargin = dp(10)
-                        leftMargin = dp(10)
-                    })
+        if (wide) {
+            row().apply {
+                setBackgroundColor(SLATE)
+                flex(chart)
+                put(column().apply {
+                    setBackgroundColor(PAPER)
+                    put(heading(), MATCH, headingHeight)
+                    put(controls(), MATCH, 51)
+                    flex(bodyScroll(panel))
+                }, (metrics.width * .39f).toInt().coerceAtLeast(244), MATCH)
             }
-            if (sidePanel) {
-                flex(row().apply {
-                    flex(sea)
-                    put(bodyScroll(panel), if (metrics.width > 700) 240 else 195, MATCH)
-                })
-            } else {
-                flex(sea)
-                put(panel)
+        } else {
+            column().apply {
+                setBackgroundColor(PAPER)
+                put(heading(), MATCH, headingHeight)
+                val available = metrics.height - headingHeight - if (compact) 161 else 195
+                put(chart, MATCH, minOf(available.coerceAtLeast(140), (metrics.width * 1.27f).toInt()))
+                put(controls(), MATCH, if (compact) 44 else 50)
+                flex(bodyScroll(panel))
             }
         }
     }
 
+    private fun heading() = with(ui) {
+        row().apply {
+            setBackgroundColor(SLATE)
+            put(arrow(false, "返回", PAPER, ::finish), 45, MATCH)
+            flex(column().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                put(text("度假村地图", 18f, PAPER, true))
+                put(label("RESORT MAP", 9f, SIGNAL))
+            })
+            put(text(labelTitle(), 13f, PAPER, true, gravity = Gravity.CENTER).apply {
+                press({
+                    labels = !labels
+                    text = labelTitle()
+                    chart.labels(labels)
+                }, fill = 0xff373954.toInt(), light = true)
+            }, 80, 38)
+            gap(10)
+        }
+    }
+
+    private fun labelTitle() = if (labels) "隐藏标记" else "显示标记"
     private fun filterTitle() = if (hideWorks) "显示施工区" else "仅看开放区"
 
-    private fun arrow(next: Boolean, desc: String, action: () -> Unit) = with(ui) {
+    private fun controls() = with(ui) {
+        row().apply {
+            setBackgroundColor(SLATE)
+            pad(6)
+            put(text(filterTitle(), 13f, SIGNAL, true, gravity = Gravity.CENTER).apply {
+                press({
+                    hideWorks = !hideWorks
+                    text = filterTitle()
+                    chart.filter(hideWorks)
+                }, light = true)
+            }, 85, MATCH)
+            flex(View(context))
+            put(control("−", "缩小") { chart.changeZoom(.68f) }, 43, MATCH)
+            put(control("+", "放大") { chart.changeZoom(1.45f) }, 43, MATCH)
+            put(View(context).apply { setBackgroundColor(0xff65647a.toInt()) }, 1, 19)
+            put(control("复位", "重置视角") { chart.reset() }, 54, MATCH)
+        }
+    }
+
+    private fun arrow(next: Boolean, desc: String, color: Int, action: () -> Unit) = with(ui) {
         FrameLayout(context).apply {
-            press(action, desc, light = true)
-            addView(icon(if (next) Glyph.NEXT else Glyph.BACK, Color.WHITE, 22))
+            press(action, desc, light = color == PAPER)
+            addView(icon(if (next) Glyph.NEXT else Glyph.BACK, color, 22))
         }
     }
 
     private fun control(title: String, desc: String, action: () -> Unit) = with(ui) {
-        text(title, if (title.length == 1) 24f else 13f, Color.WHITE, true, gravity = Gravity.CENTER).apply {
-            press(action, desc, 0xee11191f.toInt(), light = true)
+        text(title, if (title.length == 1) 24f else 13f, PAPER, true, gravity = Gravity.CENTER).apply {
+            press(action, desc, light = true)
         }
     }
 
@@ -113,67 +127,46 @@ internal class BayMapActivity : ResortActivity() {
             Venue.TICKET -> "三位直选 · 即开刮票"
             else -> "施工区域暂不开放"
         }
-        val info = column().apply {
-            gravity = Gravity.CENTER_VERTICAL
-            put(label("${index(place.ordinal + 1)}   /   ${place.english}", 10f, SIGNAL))
-            gap(2)
-            put(text(place.title, if (dense) 21f else 26f, Color.WHITE, true))
-        }
-        val browse = row().apply {
-            put(arrow(false, "上一处") { chart.step(-1) }, 44, MATCH)
-            put(View(context).apply { setBackgroundColor(0xff475861.toInt()) }, 1, 18)
-            put(arrow(true, "下一处") { chart.step(1) }, 44, MATCH)
+        val badge = when (place) {
+            Venue.CASINO -> R.drawable.lobby_casino
+            Venue.CLUB -> R.drawable.lobby_gift
+            Venue.BAR -> R.drawable.lobby_bar
+            Venue.TICKET -> R.drawable.lobby_ticket
+            else -> null
         }
         panel.addView(column().apply {
-            pad(if (dense) 12 else 17, if (dense) 8 else 14)
-            if (sidePanel) {
-                put(browse, WRAP, 44)
+            pad(if (compact) 12 else 16, if (compact) 5 else 10)
+            put(row().apply {
+                put(arrow(false, "上一处", SLATE) { chart.step(-1) }, 42, MATCH)
+                flex(column().apply {
+                    gravity = Gravity.CENTER
+                    put(label("${index(place.ordinal+1)}  /  ${place.english}", 10f, LobbyPalette.red), WRAP)
+                    put(text(place.title, if (compact) 20f else 24f, SLATE, true), WRAP)
+                    put(text(subtitle, 12f, SLATE, gravity = Gravity.CENTER))
+                })
+                put(arrow(true, "下一处", SLATE) { chart.step(1) }, 42, MATCH)
+            }, MATCH, if (compact) 58 else 68)
+            if (wide && badge != null && metrics.height > 345) {
                 gap(12)
-                put(info)
-            } else {
-                put(row().apply {
-                    flex(info)
-                    put(browse, WRAP, MATCH)
-                }, MATCH, if (dense) 44 else 54)
+                put(ImageView(context).apply {
+                    setImageResource(badge)
+                    drawable.isFilterBitmap = false
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, MATCH, (metrics.height - 290).coerceIn(45, 120))
             }
-            gap(4)
-            put(text("${place.floor}F   ·   $subtitle", 13f, MIST, lines = 2))
-            gap(if (dense) 9 else 16)
+            gap(if (compact) 5 else 10)
             put(row().apply {
                 pad(15)
                 if (target != null) {
-                    press({ startActivity(Intent(context, target)) }, "前往${place.title}", SIGNAL)
+                    press({ startActivity(Intent(context, target)) }, "前往${place.title}", SIGNAL, SLATE, 2)
                     flex(text("前往${place.title}", 16f, SLATE, true))
                     put(icon(Glyph.NEXT, SLATE, 23), 24, MATCH)
                 } else {
-                    setBackgroundColor(0xff303b41.toInt())
-                    put(text("施工中   /   CLOSED", 14f, MIST, true), WRAP, MATCH)
+                    setBackgroundColor(SLATE)
+                    put(text("施工中   /   CLOSED", 14f, PAPER, true, gravity = Gravity.CENTER))
                     isEnabled = false
                 }
-            }, MATCH, if (dense) 44 else 48)
+            }, MATCH, if (compact) 44 else 48)
         }, FrameLayout.LayoutParams(MATCH, WRAP))
-    }
-
-    private fun compass() = object : View(this@BayMapActivity) {
-        val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.DEFAULT_BOLD
-        }
-        val needle = Path().apply {
-            moveTo(0f,-12f); lineTo(-6f,9f); lineTo(0f,5f); lineTo(6f,9f); close()
-        }
-        override fun onDraw(c: Canvas) {
-            c.scale(width/50f,width/50f)
-            pen.color = Color.WHITE
-            pen.textSize = 10f
-            c.drawText("N",25f,17f,pen)
-            c.translate(25f,37f)
-            pen.strokeWidth = .8f
-            pen.style = Paint.Style.STROKE
-            c.drawCircle(0f,0f,15f,pen)
-            pen.style = Paint.Style.FILL
-            pen.color = SIGNAL
-            c.drawPath(needle,pen)
-        }
     }
 }
