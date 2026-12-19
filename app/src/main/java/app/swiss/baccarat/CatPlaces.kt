@@ -59,7 +59,7 @@ internal class CatSurvey(private val activity: ChipSessionActivity, private val 
             for (i in 0 until v.childCount) scenery(v.getChildAt(i))
             return
         }
-        if (v !is ResortIllustration && v !is CatWindow && v !is BarStage) return
+        if (v !is BayView && v !is ResortIllustration && v !is CatWindow && v !is BarStage) return
         val r = rect(v)
         val clipped = Rect()
         if (!v.getLocalVisibleRect(clipped)) return
@@ -69,6 +69,7 @@ internal class CatSurvey(private val activity: ChipSessionActivity, private val 
         val b = r.bottom.toFloat()
         val w = r.width().toFloat()
         when (v) {
+            is BayView -> CatSpace.ledge("bay", l, t, l+w, b, dp, 1.4f*dp)?.let { rails.add(it) }
             is CatWindow -> {
                 val unit = minOf(w/153f, v.pixel*1.65f, 4.1f*dp)
                 if (unit > 0f) rails.add(CatSpace("window", l, t, l+w, b, t+v.sill, unit, t+v.balcony))
@@ -100,7 +101,7 @@ internal class CatSurvey(private val activity: ChipSessionActivity, private val 
         if (header.height == 0 || !header.isShown) return null
         val h = rect(header)
         if (h.height() > 95*dp || h.top < 0 || h.bottom > layer.height) return null
-        if (activity is MainActivity || activity is CatRoomActivity || activity is LoungeActivity) scenery(body)
+        if (activity is ResortHubActivity || activity is CatRoomActivity || activity is LoungeActivity) scenery(body)
         val corridor = open(header, "header", .97f)
         corridor.firstOrNull()?.let { rails.add(it) }
         if (activity.currentChipSession() != null && body.childCount >= 3) {

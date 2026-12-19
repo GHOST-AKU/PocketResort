@@ -1,30 +1,20 @@
 package app.swiss.baccarat
 
 import android.content.Intent
-import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
-import android.widget.FrameLayout
 import android.widget.ImageView
-import android.widget.HorizontalScrollView
 import android.widget.TextView
 import android.widget.Toast
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
-internal class MainActivity : ResortActivity() {
-    private var selected = 0
-    private var direction = 0
+internal abstract class ResortHubActivity : ResortActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private var nextLotteryDraw: Long? = null
-    private var restLabel: TextView? = null
+    protected var restLabel: TextView? = null
     private val lobbyTick = Runnable { updateLobbyTime() }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        selected = savedInstanceState?.getInt("room")?.coerceIn(ResortRoom.entries.indices) ?: 0
-        refresh()
-    }
 
     override fun onResume() {
         super.onResume()
@@ -61,60 +51,9 @@ internal class MainActivity : ResortActivity() {
         if (LoungeStore.remainingMillis(this) > 0) handler.postDelayed(lobbyTick, 1_000L)
         else if (draw != null) handler.postDelayed(lobbyTick, (draw - System.currentTimeMillis()).coerceIn(1_000L, 30_000L))
     }
+}
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        outState.putInt("room", selected)
-        super.onSaveInstanceState(outState)
-    }
-
-    override fun createScreen(): View = with(ui) {
-        val room = ResortRoom.entries[selected]
-        val compact = metrics.compact
-        val inset = if (metrics.wide) metrics.gutter else if (metrics.narrow) 15 else 20
-        val deck = SwipeFrame(context, ::move).apply {
-            addView(roomCard(room), FrameLayout.LayoutParams(MATCH, MATCH))
-            if (direction != 0 && preferences.motion) {
-                val artwork = getChildAt(0)
-                artwork.translationX = (dp(22) * direction).toFloat()
-                artwork.alpha = 0.78f
-                artwork.animate().translationX(0f).alpha(1f).setDuration(180).start()
-            }
-        }
-        val rest = LoungeStore.remainingMillis(this@MainActivity)
-        val play = button(if (rest > 0 && room.table) "游戏休息中" else "进入${room.title}", Glyph.ARROW,
-            prominent = true) { open(room) }
-        restLabel = null
-        column().apply {
-            put(brandBar(inset), MATCH, if (compact) 55 else 72)
-            rule(LobbyPalette.ink)
-            if (rest > 0) {
-                put(text("游戏休息中 · ${countdown(rest)}", 13f, LobbyPalette.red, bold = true).apply {
-                    pad(inset)
-                    restLabel = this
-                }, MATCH, 30)
-                rule(LobbyPalette.line)
-            }
-            put(rewardsLink(inset), MATCH, if (metrics.compact) 40 else 46)
-            rule(LobbyPalette.line)
-            flex(column().apply {
-                pad(inset, if (compact) 9 else 18)
-                flex(deck)
-                gap(if (compact) 8 else 13)
-                if (metrics.wide) {
-                    put(row().apply {
-                        flex(gameSelector(), MATCH, 1.8f)
-                        gap(13)
-                        flex(play)
-                    }, MATCH, 45)
-                } else {
-                    put(gameSelector(), MATCH, 48)
-                    gap(if (compact) 7 else 11)
-                    put(play, MATCH, 48)
-                }
-            })
-        }
-    }
-
+internal class MainActivity : ResortHubActivity() {
     private fun brandBar(inset: Int): View = with(ui) {
         row().apply {
             pad(inset)
@@ -127,7 +66,7 @@ internal class MainActivity : ResortActivity() {
             gap(11)
             flex(column().apply {
                 gravity = Gravity.CENTER_VERTICAL
-                put(text("口袋度假村", if (metrics.compact) 23f else 29f, bold = true))
+                put(text("口袋度假村", if (metrics.narrow || metrics.compact) 21f else 26f, bold = true))
                 gap(2)
                 put(label("POCKET RESORT", if (metrics.compact) 8f else 10f, LobbyPalette.ink))
             })
@@ -144,97 +83,190 @@ internal class MainActivity : ResortActivity() {
         }
     }
 
-    private fun rewardsLink(inset: Int): View = with(ui) {
-        row().apply {
-            pad(inset)
-            put(icon(Glyph.CARDS, LobbyPalette.red, 18), 22, MATCH)
-            gap(7)
-            put(text("贵宾礼遇中心", 14f, LobbyPalette.ink, bold = true), WRAP, MATCH)
-            gap(8)
-            flex(label("REWARDS CLUB", 9f))
-            put(icon(Glyph.NEXT, size = 18), 22, MATCH)
-            press({ startActivity(Intent(this@MainActivity, RewardsActivity::class.java)) }, "贵宾礼遇中心",
-                fill = LobbyPalette.card)
-        }
-    }
-
-    private fun roomCard(room: ResortRoom): View = with(ui) {
-        val wide = metrics.wide
-        val detail = column().apply {
-            setBackgroundColor(LobbyPalette.card)
-            gravity = Gravity.CENTER_VERTICAL
-            pad(if (metrics.compact) 13 else 19, if (metrics.compact) 7 else 13)
-            put(label(room.english, if (metrics.compact) 9f else 11f, LobbyPalette.red))
-            gap(if (metrics.compact) 3 else 6)
-            put(text(room.title, if (wide) 36f else if (metrics.compact) 25f else 35f, bold = true))
-            gap(if (metrics.compact) 4 else 7)
-            put(text(room.summary, if (metrics.compact) 12f else 13f, LobbyPalette.muted, lines = 2))
-        }
-        val art = ResortIllustration(context, room.art)
-        val card = if (wide) {
-            row().apply {
-                flex(art, weight = 1.35f)
-                rule(LobbyPalette.ink)
-                flex(detail)
+    override fun createScreen(): View = with(ui) {
+        val account = ChipAccount.rewards(context)
+        val inset = metrics.gutter
+        val gapSize = if (metrics.compact) 10 else 16
+        val available = metrics.width - inset * 2
+        val bayWidth = if (metrics.wide) (available - gapSize) / 2 else available
+        val rest = LoungeStore.remainingMillis(context)
+        restLabel = null
+        column().apply {
+            put(brandBar(inset), MATCH, if (metrics.compact) 54 else 70)
+            rule(LobbyPalette.ink)
+            if (rest > 0) {
+                put(text("游戏休息中 · ${countdown(rest)}", 13f, LobbyPalette.red, bold = true).apply {
+                    pad(inset)
+                    restLabel = this
+                }, MATCH, 30)
             }
-        } else {
-            column().apply {
-                flex(art)
-                rule(LobbyPalette.ink)
-                put(detail)
-            }
-        }
-        FrameLayout(context).apply {
-            press({ open(room) }, "进入${room.title}", fill = LobbyPalette.ink)
-            setPadding(dp(1), dp(1), dp(1), dp(1))
-            addView(card, FrameLayout.LayoutParams(MATCH, MATCH))
-        }
-    }
-
-    private fun gameSelector(): View = with(ui) {
-        row().apply {
-            put(iconButton(Glyph.BACK, "上一款游戏") { move(-1) }, 39, MATCH)
-            val tabWidth = if (metrics.narrow) 76 else 82
-            val strip = row().apply {
-                for ((index, room) in ResortRoom.entries.withIndex()) {
-                    val active = index == selected
-                    put(column().apply {
-                        flex(textButton(room.title) { select(index, if (index > selected) 1 else -1) }.apply {
-                            isSelected = active
-                            if (active) setTextColor(LobbyPalette.red)
-                        })
-                        put(View(context).apply {
-                            setBackgroundColor(if (active) LobbyPalette.red else LobbyPalette.line)
-                        }, MATCH, 2)
-                    }, tabWidth, MATCH)
+            val body = if (metrics.wide) row() else column()
+            body.apply {
+                pad(inset, gapSize)
+                val key = roomKey(account, bayWidth)
+                val note = conciergeNote(account)
+                val guide = directory(account)
+                if (metrics.wide) {
+                    flex(column().apply {
+                        put(key)
+                        gap(12)
+                        put(note)
+                    }, WRAP)
+                    gap(gapSize)
+                    flex(guide, WRAP)
+                } else {
+                    put(key)
+                    gap(20)
+                    put(guide)
+                    gap(18)
+                    put(note)
                 }
             }
-            flex(HorizontalScrollView(context).apply {
-                isHorizontalScrollBarEnabled = false
-                overScrollMode = View.OVER_SCROLL_NEVER
-                addView(strip, FrameLayout.LayoutParams(WRAP, MATCH))
-                post { scrollTo((dp(tabWidth) * selected + (dp(tabWidth) - width) / 2).coerceAtLeast(0), 0) }
-            })
-            put(iconButton(Glyph.NEXT, "下一款游戏") { move(1) }, 39, MATCH)
+            flex(bodyScroll(body))
         }
     }
 
-    private fun move(delta: Int) = select((selected + delta + ResortRoom.entries.size) % ResortRoom.entries.size, delta)
-
-    private fun select(index: Int, delta: Int) {
-        if (index == selected) return
-        selected = index
-        direction = delta
-        refresh()
-        direction = 0
+    private fun conciergeNote(account: ChipSnapshot): View = with(ui) {
+        val draw = account.lottery.nextPendingDraw
+        val message = when {
+            draw != null -> {
+                val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.CHINA).format(java.util.Date(draw))
+                "您的彩票将在 $time 开奖，票根已存放在彩票柜台。"
+            }
+            account.owned(Reward.SUITE) > 0 -> "总统套房已为您留好。点房卡，送一杯「天鹅绒落日」上楼吧。"
+            account.hasCat -> "小满喜欢在窗台看海。去它的窗台翻翻今天的手记吧。"
+            else -> "欢迎入住。轻触房卡，免费点一杯「岛屿来信」吧。"
+        }
+        column().apply {
+            put(label("前台留言  /  FRONT DESK", 10f, LobbyPalette.red))
+            gap(5)
+            put(text(message, 13f, LobbyPalette.muted, lines = 3))
+        }
     }
 
-    private fun open(room: ResortRoom) {
-        val remaining = LoungeStore.remainingMillis(this)
-        if (room.table && remaining > 0) {
-            Toast.makeText(this, "游戏休息中 · ${countdown(remaining)}", Toast.LENGTH_SHORT).show()
-            return
+    private fun roomKey(account: ChipSnapshot, widthDp: Int): View = with(ui) {
+        val suite = account.owned(Reward.SUITE) > 0
+        val room = if (suite) "总统套房" else "海湾客房"
+        val number = if (suite) "2801" else "0808"
+        column().apply {
+            press({ roomService(room, number) }, "$room $number，客房送饮", fill = LobbyPalette.ink, light = true)
+            put(BayView(context), MATCH, widthDp * 184 / 360)
+            put(row().apply {
+                pad(14)
+                put(column().apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    put(label("ROOM", 9f, 0xffffbd65.toInt()))
+                    put(text(number, 20f, LobbyPalette.card, bold = true, mono = true))
+                }, 62, MATCH)
+                put(View(context).apply { setBackgroundColor(LobbyPalette.muted) }, 1, 31)
+                gap(12)
+                flex(text(room, 17f, LobbyPalette.card, bold = true))
+                put(text("客房送饮", 13f, 0xffffbd65.toInt(), bold = true), WRAP, MATCH)
+                put(icon(Glyph.NEXT, 0xffffbd65.toInt(), 18), 19, MATCH)
+            }, MATCH, if (metrics.compact) 53 else 64)
         }
-        startActivity(Intent(this, room.destination))
+    }
+
+    private fun directory(account: ChipSnapshot): View = with(ui) {
+        val count = ResortRoom.entries.count { it.table }
+        column().apply {
+            put(row().apply {
+                flex(text("大堂指南", 19f, bold = true))
+                put(label("LOBBY   /   01F", 11f, LobbyPalette.red), WRAP)
+            }, MATCH, 29)
+            gap(10)
+            put(row().apply {
+                press({ visit(CasinoActivity::class.java) }, "娱乐场，$count 款游戏", LobbyPalette.red, light = true)
+                pad(15)
+                flex(column().apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    put(label("CASINO  /  $count", 11f, LobbyPalette.card))
+                    gap(3)
+                    put(text("娱乐场", 27f, LobbyPalette.card, bold = true))
+                })
+                put(art(R.drawable.lobby_casino), if (metrics.narrow) 108 else 134, MATCH)
+                put(icon(Glyph.NEXT, LobbyPalette.card, 24), 24, MATCH)
+            }, MATCH, if (metrics.compact) 76 else 96)
+            gap(10)
+            put(row().apply {
+                flex(service("度假酒廊", "LOUNGE", R.drawable.lobby_bar, ResortRoom.LOUNGE.destination))
+                gap(8)
+                flex(service("彩票柜台", "LOTTERY", R.drawable.lobby_ticket, ResortRoom.LOTTERY.destination))
+                gap(8)
+                flex(service("贵宾礼遇", "REWARDS", R.drawable.lobby_gift, RewardsActivity::class.java))
+            }, MATCH, if (metrics.compact) 96 else 116)
+            gap(14)
+            rule(LobbyPalette.ink)
+            put(row().apply {
+                flex(shortcut("我的饮品") { openDrinks() })
+                if (account.hasCat) {
+                    put(View(context).apply { setBackgroundColor(LobbyPalette.line) }, 1, 20)
+                    flex(shortcut("小满的窗台") { visit(CatRoomActivity::class.java) })
+                }
+            }, MATCH, 48)
+            rule(LobbyPalette.line)
+        }
+    }
+
+    private fun art(resource: Int) = ImageView(this).apply {
+        setImageResource(resource)
+        drawable.isFilterBitmap = false
+        scaleType = ImageView.ScaleType.FIT_CENTER
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    private fun service(title: String, english: String, resource: Int, target: Class<*>) = with(ui) {
+        column().apply {
+            press({ visit(target) }, title, LobbyPalette.card, LobbyPalette.ink, 1)
+            gravity = Gravity.CENTER
+            put(art(resource), 58, if (metrics.compact) 35 else 44)
+            gap(6)
+            put(text(title, 15f, bold = true), WRAP)
+            gap(3)
+            put(label(english, 10f), WRAP)
+        }
+    }
+
+    private fun shortcut(title: String, action: () -> Unit) = with(ui) {
+        row().apply {
+            press(action, title)
+            pad(9)
+            flex(text(title, 14f, bold = true))
+            put(icon(Glyph.NEXT, size = 18), 20, MATCH)
+        }
+    }
+
+    private fun visit(target: Class<*>) = startActivity(Intent(this, target))
+
+    private fun openDrinks() = startActivity(Intent(this, LoungeActivity::class.java)
+        .putExtra(OPEN_COLLECTION, true))
+
+    private fun roomService(room: String, number: String) {
+        val drinks = listOf(LoungeMenu.ISLAND, LoungeMenu.FOREST, LoungeMenu.VELVET)
+        var choice = drinks.first()
+        MaterialAlertDialogBuilder(this)
+            .setTitle("$room $number · 免费送饮")
+            .setSingleChoiceItems(drinks.map { it.title }.toTypedArray(), 0) { _, index ->
+                choice = drinks[index]
+            }
+            .setNegativeButton("取消", null)
+            .setPositiveButton("送到房间") { _, _ ->
+                if (LoungeStore.order(this, choice) != null) {
+                    Toast.makeText(this, "${choice.title} 已送达 $number", Toast.LENGTH_SHORT).show()
+                    openDrinks()
+                } else {
+                    Toast.makeText(this, "送饮未成功，请重试", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .show()
+    }
+}
+
+internal class BayView(context: android.content.Context) : ImageView(context) {
+    init {
+        setImageResource(R.drawable.lobby_bay)
+        drawable.isFilterBitmap = false
+        scaleType = ScaleType.FIT_XY
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 }
