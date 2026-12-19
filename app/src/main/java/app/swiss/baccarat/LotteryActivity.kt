@@ -12,10 +12,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import android.window.OnBackInvokedDispatcher
-import androidx.appcompat.app.AlertDialog
+import android.app.Dialog
 import app.swiss.baccarat.table.Palette
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.util.UUID
 
 internal class LotteryActivity : ResortActivity() {
@@ -49,7 +48,7 @@ internal class LotteryActivity : ResortActivity() {
     private var scratchBoard: ScratchBoard? = null
     private var scratchProgress: TextView? = null
     private var drawingScreen = false
-    private var confirmation: AlertDialog? = null
+    private var confirmation: Dialog? = null
     private var restMillis = 0L
     private var watchedDraw: Long? = null
     private var replayDraw: Long? = null
@@ -603,7 +602,7 @@ internal class LotteryActivity : ResortActivity() {
     }
 
     private fun confirm(title: String, message: String, buy: () -> Unit) {
-        confirmation = MaterialAlertDialogBuilder(this)
+        confirmation = ResortDialog(this)
             .setTitle(title)
             .setMessage(message)
             .setNegativeButton("取消", null)
@@ -778,7 +777,7 @@ internal class LotteryActivity : ResortActivity() {
                 "\n\n手指可拖动刮开涂层，也可逐格点按或全部揭晓。未刮完的票保存在票夹。"
             Tab.WALLET -> "点开票根可查看开奖号码或已经揭晓的票面。未刮完的即开票也能接着玩。"
         }
-        MaterialAlertDialogBuilder(this).setTitle("彩票规则").setMessage(message)
+        ResortDialog(this).setTitle("彩票规则").setMessage(message)
             .setPositiveButton("关闭", null).show()
     }
 

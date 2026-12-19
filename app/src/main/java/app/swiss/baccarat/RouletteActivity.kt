@@ -16,7 +16,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.text.NumberFormat
 import java.util.Locale
 import app.swiss.baccarat.table.Palette
@@ -537,7 +536,7 @@ internal class RouletteActivity : ResortActivity() {
 
     private fun showCombinations() {
         if (spinning) return
-        MaterialAlertDialogBuilder(this)
+        ResortDialog(this)
             .setTitle("组合下注")
             .setItems(COMBINATIONS.map { "${it.title}  ·  ${it.odds}:1" }.toTypedArray()) { _, which ->
                 showWagers(COMBINATIONS[which])
@@ -555,7 +554,7 @@ internal class RouletteActivity : ResortActivity() {
         val rows = (options.size + columns - 1) / columns
         val gridHeight = rows * 48 - 4
         val visibleHeight = minOf(gridHeight, (metrics.height - 180).coerceIn(88, 330))
-        MaterialAlertDialogBuilder(this@RouletteActivity)
+        ResortDialog(this@RouletteActivity)
             .setTitle("${kind.title}  ·  ${kind.odds}:1")
             .setView(column().apply {
                 pad(19, 4)
@@ -571,7 +570,7 @@ internal class RouletteActivity : ResortActivity() {
     private fun showPending() {
         val shown = visibleGame
         if (shown.pending.isEmpty()) return
-        MaterialAlertDialogBuilder(this)
+        ResortDialog(this)
             .setTitle("本局下注  ·  ${chips(shown.staked)} 筹码")
             .setItems(shown.pending.map { (bet, stake) -> "${bet.title}  ·  ${chips(stake)}" }.toTypedArray(), null)
             .setPositiveButton("关闭", null)
@@ -581,7 +580,7 @@ internal class RouletteActivity : ResortActivity() {
     private fun showHistory() {
         val rounds = visibleGame.history
         if (rounds.isEmpty()) return
-        MaterialAlertDialogBuilder(this)
+        ResortDialog(this)
             .setTitle("轮盘历史")
             .setItems(rounds.map { "第 ${chips(it.id)} 局 · ${it.pocket} ${RouletteRules.color(it.pocket).title} · ${signedChips(it.net)}" }.toTypedArray()) { _, which ->
                 showRound(rounds[which])
@@ -600,7 +599,7 @@ internal class RouletteActivity : ResortActivity() {
                 appendLine("${bet.title}  ·  押 ${chips(stake)}  ·  ${signedChips(delta)}")
             }
         }.trimEnd()
-        MaterialAlertDialogBuilder(this)
+        ResortDialog(this)
             .setTitle("第 ${chips(round.id)} 局 · ${round.pocket} ${RouletteRules.color(round.pocket).title}")
             .setMessage(details)
             .setPositiveButton("关闭", null)
@@ -608,7 +607,7 @@ internal class RouletteActivity : ResortActivity() {
     }
 
     private fun showHelp() {
-        MaterialAlertDialogBuilder(this)
+        ResortDialog(this)
             .setTitle("欧式轮盘玩法")
             .setMessage(
                 "轮盘有 0–36 共 37 个格，每格开出的概率相同。0 是绿色，红黑、单双、大小、打注和列注遇到 0 均输。\n\n" +

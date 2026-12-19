@@ -34,7 +34,7 @@ internal data class ChipSnapshot(
     fun owned(reward: Reward): Long = redeemed[reward.id] ?: 0L
 }
 
-internal enum class RedemptionResult { SUCCESS, INSUFFICIENT, TABLE_ACTIVE, SAVE_FAILED }
+internal enum class RedemptionResult { SUCCESS, ALREADY_OWNED, INSUFFICIENT, TABLE_ACTIVE, SAVE_FAILED }
 
 internal object ChipAccount {
     private var active: TableSession<*>? = null
@@ -73,6 +73,7 @@ internal object ChipAccount {
         if (active?.context === app) return RedemptionResult.TABLE_ACTIVE
         val before = readAccount(app)
         val quantity = before.owned(reward)
+        if (reward == Reward.CAT && before.hasCat) return RedemptionResult.ALREADY_OWNED
         if (before.balance < reward.costCents) return RedemptionResult.INSUFFICIENT
         if (quantity == Long.MAX_VALUE) return RedemptionResult.SAVE_FAILED
         val after = before.copy(
@@ -389,6 +390,12 @@ internal abstract class ChipSessionActivity : Activity() {
     internal open val catBusy get() = false
     internal var catLayer: CatLayer? = null
         private set
+
+    protected fun refreshCat() {
+        catLayer?.uninstall()
+        catLayer = null
+        welcomeCat()
+    }
 
     protected fun welcomeCat() {
         if (catLayer != null || isFinishing || this is SettingsActivity || !ChipAccount.rewards(this).hasCat) return

@@ -10,7 +10,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -464,7 +463,7 @@ internal class VideoPokerActivity : ResortActivity() {
                 })
             }
         }
-        MaterialAlertDialogBuilder(this@VideoPokerActivity)
+        ResortDialog(this@VideoPokerActivity)
             .setTitle("视频扑克玩法")
             .setView(bodyScroll(rules))
             .setPositiveButton("完成", null)

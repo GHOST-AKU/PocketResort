@@ -7,7 +7,6 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.Toast
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -29,7 +28,7 @@ internal class RewardsActivity : ResortActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (renderedAccount != null && renderedAccount != ChipAccount.rewards(this)) refresh()
+        if (renderedAccount != null) refresh()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -76,8 +75,8 @@ internal class RewardsActivity : ResortActivity() {
             }, WRAP)
             gap(8)
             if (account.hasCat) {
-                put(textButton("小满", { startActivity(android.content.Intent(context, CatRoomActivity::class.java)) }).apply {
-                    contentDescription = "小满的海湾窗台"
+                put(textButton("窗台", ::openCat).apply {
+                    contentDescription = "${preferences.catName}的海湾窗台"
                 }, 58, 38)
                 gap(5)
             }
@@ -122,9 +121,10 @@ internal class RewardsActivity : ResortActivity() {
     private fun card(reward: Reward, account: ChipSnapshot, artHeight: Int): View = with(ui) {
         val affordable = account.balance >= reward.costCents
         val quantity = account.owned(reward)
+        val adopted = reward == Reward.CAT && account.hasCat
         val price = "${chipAmount(reward.costCents)} 筹码"
         column().apply {
-            press({ showReward(reward) }, "查看${reward.title}，$price",
+            press({ showReward(reward) }, if (adopted) "去猫咪窗台" else "查看${reward.title}，$price",
                 fill = LobbyPalette.card, border = LobbyPalette.line, stroke = 1, radius = 8)
             clipToOutline = true
             expandTableArea(this, illustration(reward), artHeight)
@@ -140,15 +140,15 @@ internal class RewardsActivity : ResortActivity() {
                     gravity = Gravity.START or Gravity.TOP
                 })
                 gap(6)
-                put(text(price, 13f, LobbyPalette.ink, bold = true, mono = true, lines = 2))
+                put(text(if (adopted) "已领养" else price, 13f, LobbyPalette.ink, bold = true, mono = true, lines = 2))
                 if (quantity > 0) {
                     gap(3)
-                    put(label("已兑换 ${quantityLabel(quantity)} 件", 9f, LobbyPalette.red))
+                    put(label(if (adopted) preferences.catName else "已兑换 ${quantityLabel(quantity)} 件", 9f, LobbyPalette.red))
                 }
                 gap(5)
-                put(button(if (affordable) "兑换" else "筹码不足", null, prominent = true, small = true,
-                    action = if (affordable) ({ showReward(reward) }) else null).apply {
-                    contentDescription = if (affordable) "兑换${reward.title}" else "${reward.title}，筹码不足"
+                put(button(if (adopted) "去窗台" else if (affordable) "兑换" else "筹码不足", null, prominent = true, small = true,
+                    action = if (adopted || affordable) ({ showReward(reward) }) else null).apply {
+                    contentDescription = if (adopted) "去猫咪窗台" else if (affordable) "兑换${reward.title}" else "${reward.title}，筹码不足"
                 }, MATCH, 38)
             })
         }
@@ -164,10 +164,18 @@ internal class RewardsActivity : ResortActivity() {
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
+    private fun openCat() {
+        startActivity(android.content.Intent(this, CatRoomActivity::class.java))
+    }
+
     private fun showReward(reward: Reward) = with(ui) {
+        if (reward == Reward.CAT && ChipAccount.rewards(context).hasCat) {
+            openCat()
+            return@with
+        }
         val balance = ChipAccount.balance(this@RewardsActivity)
         val affordable = balance >= reward.costCents
-        val builder = MaterialAlertDialogBuilder(this@RewardsActivity)
+        val builder = ResortDialog(this@RewardsActivity)
             .setTitle(reward.title)
             .setView(bodyScroll(column().apply {
                 pad(18, 10)
@@ -206,13 +214,15 @@ internal class RewardsActivity : ResortActivity() {
     }
 
     private fun redeem(reward: Reward) {
-        val message = when (ChipAccount.redeem(this, reward)) {
+        val result = ChipAccount.redeem(this, reward)
+        val message = when (result) {
+            RedemptionResult.ALREADY_OWNED -> "已领养，无需重复兑换。"
             RedemptionResult.SUCCESS -> "已兑换${reward.title}"
             RedemptionResult.INSUFFICIENT -> "账户筹码不足。"
             RedemptionResult.TABLE_ACTIVE -> "请先离开当前牌桌，再兑换礼遇。"
             RedemptionResult.SAVE_FAILED -> "兑换未保存，请重试。"
         }
-        if (reward == Reward.CAT) welcomeCat()
+        if (reward == Reward.CAT && result == RedemptionResult.SUCCESS) welcomeCat()
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
         refresh()
     }
@@ -220,7 +230,7 @@ internal class RewardsActivity : ResortActivity() {
     private fun showCollection() = with(ui) {
         val account = ChipAccount.rewards(this@RewardsActivity)
         val owned = Reward.entries.filter { account.owned(it) > 0L }
-        MaterialAlertDialogBuilder(this@RewardsActivity)
+        ResortDialog(this@RewardsActivity)
             .setTitle("我的礼遇")
             .setView(bodyScroll(column().apply {
                 pad(16, 10)
@@ -238,7 +248,7 @@ internal class RewardsActivity : ResortActivity() {
                         gap(10)
                         flex(text(reward.title, 14f, LobbyPalette.ink, bold = true, lines = 2), WRAP)
                         gap(5)
-                        put(text("×${quantityLabel(account.owned(reward))}", 13f, LobbyPalette.red,
+                        put(text(if (reward == Reward.CAT) "已领养" else "×${quantityLabel(account.owned(reward))}", 13f, LobbyPalette.red,
                             bold = true, mono = true), WRAP, WRAP)
                     })
                 }

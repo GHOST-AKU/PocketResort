@@ -10,7 +10,9 @@ import kotlin.math.*
 /** One small render node. Both rendering and touch use the same inverse transform,
  * including the occlusion line as the head emerges behind a ledge. */
 internal class CatSprite(context: Context, private val stage: CatLayer) : View(context) {
-    private val atlas by lazy { BitmapFactory.decodeResource(resources, R.drawable.living_cat) }
+    private val profile = ResortPreferences(context)
+    private val description = "${profile.catName}，度假村的${profile.coat.title}猫。"
+    private val atlas by lazy { BitmapFactory.decodeResource(resources, profile.coat.atlas) }
     private val brush = Paint().apply { isFilterBitmap = false }
     private val cell = Rect()
     private val tile = Rect(0, 0, 88, 88)
@@ -31,7 +33,7 @@ internal class CatSprite(context: Context, private val stage: CatLayer) : View(c
 
     init {
         visibility = INVISIBLE
-        contentDescription = "小满，度假村的橘白猫。轻触摸摸它"
+        contentDescription = "${description}轻触摸摸它"
         isClickable = true
         isFocusable = true
     }
@@ -43,7 +45,7 @@ internal class CatSprite(context: Context, private val stage: CatLayer) : View(c
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         responds = moving
         isClickable = moving
-        contentDescription = if (moving) "小满，度假村的橘白猫。轻触摸摸它" else "小满，度假村的橘白猫。动画已暂停"
+        contentDescription = if (moving) "${description}轻触摸摸它" else "${description}动画已暂停"
         current = frame
         unit = space.scale
         val size = ceil(88 * unit).toInt()

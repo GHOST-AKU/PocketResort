@@ -94,7 +94,17 @@ internal class MainActivity : ResortActivity() {
                 }, MATCH, 30)
                 rule(LobbyPalette.line)
             }
-            put(rewardsLink(inset), MATCH, if (metrics.compact) 40 else 46)
+            put(row().apply {
+                val adopted = ChipAccount.rewards(context).hasCat
+                flex(rewardsLink(inset, adopted))
+                if (adopted) {
+                    rule(LobbyPalette.line)
+                    put(text("猫咪窗台", 14f, LobbyPalette.red, true, gravity = Gravity.CENTER).apply {
+                        press({ startActivity(Intent(context, CatRoomActivity::class.java)) },
+                            "${preferences.catName}的猫咪窗台", fill = LobbyPalette.card)
+                    }, if (metrics.narrow) 94 else 116, MATCH)
+                }
+            }, MATCH, if (metrics.compact) 42 else 48)
             rule(LobbyPalette.line)
             flex(column().apply {
                 pad(inset, if (compact) 9 else 18)
@@ -144,14 +154,14 @@ internal class MainActivity : ResortActivity() {
         }
     }
 
-    private fun rewardsLink(inset: Int): View = with(ui) {
+    private fun rewardsLink(inset: Int, adopted: Boolean): View = with(ui) {
         row().apply {
             pad(inset)
             put(icon(Glyph.CARDS, LobbyPalette.red, 18), 22, MATCH)
             gap(7)
             put(text("贵宾礼遇中心", 14f, LobbyPalette.ink, bold = true), WRAP, MATCH)
             gap(8)
-            flex(label("REWARDS CLUB", 9f))
+            flex(label(if (adopted && metrics.width < 435) "" else "REWARDS CLUB", 9f))
             put(icon(Glyph.NEXT, size = 18), 22, MATCH)
             press({ startActivity(Intent(this@MainActivity, RewardsActivity::class.java)) }, "贵宾礼遇中心",
                 fill = LobbyPalette.card)

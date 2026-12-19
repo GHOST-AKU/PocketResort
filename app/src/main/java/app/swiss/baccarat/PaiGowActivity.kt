@@ -3,10 +3,9 @@ package app.swiss.baccarat
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
-import androidx.appcompat.app.AlertDialog
+import android.app.Dialog
 import app.swiss.baccarat.table.CardView
 import app.swiss.baccarat.table.Palette
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 internal class PaiGowActivity : PocketTableActivity<PaiGowState>() {
     override val titleText = "牌九扑克"
@@ -24,7 +23,7 @@ internal class PaiGowActivity : PocketTableActivity<PaiGowState>() {
     }
 
     private var infoTab = 0
-    private var planDialog: AlertDialog? = null
+    private var planDialog: Dialog? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         infoTab = savedInstanceState?.getInt("pai_gow_tab", 0)?.coerceIn(TABS.indices) ?: 0
@@ -265,7 +264,7 @@ internal class PaiGowActivity : PocketTableActivity<PaiGowState>() {
                 rule(Palette.line)
             }
         }
-        planDialog = MaterialAlertDialogBuilder(this@PaiGowActivity).setTitle("可用分法")
+        planDialog = ResortDialog(this@PaiGowActivity).setTitle("可用分法")
             .setView(bodyScroll(content)).setPositiveButton("关闭", null).show()
             .apply { setOnDismissListener { if (planDialog === this) planDialog = null } }
     }

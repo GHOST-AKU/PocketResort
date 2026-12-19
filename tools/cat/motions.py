@@ -220,3 +220,12 @@ internal enum class CatPose(val cell: Int, val count: Int) {
  (src/'java/app/swiss/baccarat/CatPose.kt').write_text(kt+'}\n')
  sheet(proofs,8,scale=2).save(OUT/'poses.png')
  sheet([pose(k,i,counts[k]) for k in ['walk','jump','wash','roll'] for i in range(0,counts[k],2)],7,scale=2).save(OUT/'motion.png')
+ # Keep each coat in its own atlas so only one needs to be decoded at runtime.
+ for idx,name in [(1,'indigo'),(2,'cream')]:
+  palette(idx)
+  offset=0
+  for key,n in counts.items():
+   for i in range(n):
+    atlas.paste(pose(key,i,n),(offset%16*SIZE,offset//16*SIZE))
+    offset+=1
+  atlas.save(dst/f'living_cat_{name}.png',optimize=True)
